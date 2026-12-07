@@ -143,6 +143,7 @@ namespace comm::axisprofile::canopen
   static const std::map<OutputMappingValueID, MappingCfgInfo> OUTPUT_ALL_MAPPING
   {
     {OutputMappingValueID::CONTROLWORD,           {MappingGroup::BASE,         true}},  {OutputMappingValueID::POSITION,             {MappingGroup::BASE,         false}},
+    {OutputMappingValueID::POSITION_EXTENSION,   {MappingGroup::BASE,         false}},
     {OutputMappingValueID::VELOCITY,              {MappingGroup::VELOCITY,     false}}, {OutputMappingValueID::OP_MODE,              {MappingGroup::BASE,         false}},
     {OutputMappingValueID::TORQUE_FORCE,          {MappingGroup::TORQUE_FORCE, false}},
     {OutputMappingValueID::TORQUE_VEL_LIMIT_HIGH, {MappingGroup::TORQUE_FORCE, false}}, {OutputMappingValueID::TORQUE_VEL_LIMIT_LOW, {MappingGroup::TORQUE_FORCE, false}},

@@ -94,6 +94,7 @@ HRESULT FuncTestCanopenCmd::testCmdReset()
 
   log(L"\nSimulation of an error...");
   WordStruct tmpStatusWord;
+  tmpStatusWord.m_bits.bit0 = 1; // ready to switch on
   tmpStatusWord.m_bits.bit3 = 1; // has error
   m_mockEthercatMaster->setStatusWord(tmpStatusWord.m_word);
   res = executeSingleCycle();

@@ -329,14 +329,24 @@ AxisProfileResult AxisProfileMappingHandler::checkInputMappingItems(IAxisProfile
 
 AxisProfileResult AxisProfileMappingHandler::checkOutputMappingItems(IAxisProfileInternal* const pProfile, std::multimap<std::string, ProfileMappingCheckInfo>& mapInfo)
 {
-  const auto& outputItems = getConfiguredOutputs();
+  auto categoryItf = m_sharingHandler->getCategoryIF();
+  auto category = categoryItf->getProfileCategory();
+  const auto* extensionUri = getConfiguredOutputURI(OutputMappingValueID::POSITION_EXTENSION);
+  if (extensionUri && *extensionUri)
+  {
+    const auto* positionUri = getConfiguredOutputURI(OutputMappingValueID::POSITION);
+    if (!positionUri || !*positionUri || category != AxisProfileCategory::CATEGORY_DRIVE)
+    {
+      Dia::sendDiagnosis(MAIN_DIAG_CONFIG_ERR, DETAILED_DIAG_BOOT_VALIDATE_MAPPING_CFG, __FILE__, __FUNCTION__, __LINE__,
+                         "position-extension requires position to be mapped on the same drive axis! Please check profile [%s]", m_profileTrace->createTraceMsg());
+      return AxisProfileResult::ERR_PROFILE_CONFIG;
+    }
+  }
 
   // get mandatory items from concrete category
   std::vector<OutputMappingValueID> mandatoryOutputs;
-  auto categoryItf = m_sharingHandler->getCategoryIF();
-  auto category = categoryItf->getProfileCategory();
   CategoryMappingHelper::getMandatoryOutputMappingItems(category, mandatoryOutputs);
-  for (const auto& outputItem : outputItems)
+  for (const auto& outputItem : getConfiguredOutputs())
   {
     // ignore unmapped items
     if (outputItem.m_uri.empty())
@@ -448,27 +458,57 @@ AxisProfileResult AxisProfileMappingHandler::initRealTimeMappingOutput(const com
   }
 
   m_outputMappingRT.clear();
+  m_profileAssignedInfo.m_output = ProfileOutputAssignedInfo {false};
   auto variables = memoryMap->variables();
+  const auto* extensionUri = getConfiguredOutputURI(OutputMappingValueID::POSITION_EXTENSION);
+  const bool hasPositionExtension = extensionUri && *extensionUri;
+  if (hasPositionExtension)
+  {
+    const auto* positionUri = getConfiguredOutputURI(OutputMappingValueID::POSITION);
+    if (!positionUri || !*positionUri || m_sharingHandler->getCategoryIF()->getProfileCategory() != AxisProfileCategory::CATEGORY_DRIVE)
+    {
+      Dia::sendDiagnosis(MAIN_DIAG_CONFIG_ERR, DETAILED_DIAG_CONFIG_INIT_RT_OUTPUT_MAPPING, __FILE__, __FUNCTION__, __LINE__,
+                         "position-extension requires position to be mapped on the same drive axis! Please check profile [%s]", m_profileTrace->createTraceMsg());
+      return AxisProfileResult::ERR_PROFILE_CONFIG;
+    }
+  }
 
+  std::vector<OutputMappingInfoRT> outputMappingRT;
+  outputMappingRT.reserve(m_outputMapping.size());
   for (auto const& mappingItem : m_outputMapping)
   {
+    const bool isExtension = mappingItem.first == OutputMappingValueID::POSITION_EXTENSION;
+    if (isExtension && !hasPositionExtension)
+    {
+      continue;
+    }
+
+    const bool isPositionPair = hasPositionExtension && (isExtension || mappingItem.first == OutputMappingValueID::POSITION);
     auto memVariable = variables->LookupByKey(mappingItem.second.c_str());
     if (memVariable)
     {
-      m_outputMappingRT.emplace_back(OutputMappingInfoRT
-                                     {
-                                       memVariable->bitoffset(), memVariable->bitsize(), mappingItem.first
-                                     }
+      const std::uint32_t expectedBits = isExtension ? 16U : 32U;
+      if (isPositionPair && memVariable->bitsize() != expectedBits)
+      {
+        Dia::sendDiagnosis(MAIN_DIAG_CONFIG_ERR, DETAILED_DIAG_CONFIG_INIT_RT_OUTPUT_MAPPING, __FILE__, __FUNCTION__, __LINE__,
+                           "Requested variable '%s' must have %u bits, found %u! Please check profile [%s]",
+                           mappingItem.second.c_str(), expectedBits, memVariable->bitsize(), m_profileTrace->createTraceMsg());
+        return AxisProfileResult::ERR_PROFILE_CONFIG;
+      }
+
+      outputMappingRT.emplace_back(OutputMappingInfoRT
+                                   {
+                                     memVariable->bitoffset(), memVariable->bitsize(), mappingItem.first
+                                   }
       );
       APR_TRACE_MESSAGE("%s; InputInfo: ID=%s, URI=%s, BitOffset=%u, BitSize=%u", m_profileTrace->createTraceMsg(), outputMappingValueIdToString(mappingItem.first).c_str(),
                         mappingItem.second.c_str(), memVariable->bitoffset(), memVariable->bitsize());
     }
     else
     {
-      // skip optional item
       auto categoryItf = m_sharingHandler->getCategoryIF();
       auto category = categoryItf->getProfileCategory();
-      if (!CategoryMappingHelper::checkOutputMappingItemRequired(category, m_axisProfileType, mappingItem.first))
+      if (!isPositionPair && !CategoryMappingHelper::checkOutputMappingItemRequired(category, m_axisProfileType, mappingItem.first))
       {
         continue;
       }
@@ -480,6 +520,7 @@ AxisProfileResult AxisProfileMappingHandler::initRealTimeMappingOutput(const com
     }
   }
 
+  m_outputMappingRT.swap(outputMappingRT);
   determineOutputAssigned();
   return AxisProfileResult::STS_OK;
 }
@@ -631,6 +672,9 @@ AxisProfileResult AxisProfileMappingHandler::determineOutputAssigned()
         break;
       case OutputMappingValueID::POSITION:
         m_profileAssignedInfo.m_output.m_position = true;
+        break;
+      case OutputMappingValueID::POSITION_EXTENSION:
+        m_profileAssignedInfo.m_output.m_positionExtension = true;
         break;
       case OutputMappingValueID::VELOCITY:
         m_profileAssignedInfo.m_output.m_velocity = true;

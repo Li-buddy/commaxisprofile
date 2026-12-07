@@ -105,6 +105,32 @@ void AxisProfile::loadInitMethod()
   m_initMethods.insert(m_initMethods.begin(), [&](){return registerAllJobs();});
 }
 
+void AxisProfile::inputTelegramProcess()
+{
+  m_telegramAT.m_isValid = true;
+  if (m_telegramAT.m_statusWord.m_word == 0)
+  {
+    m_telegramAT = m_telegramATOld; // if the status word is 0, one frame lost, we have to use the old data
+    m_telegramAT.m_isValid = false;
+  }
+  m_telegramATOld = m_telegramAT;
+
+  APR_CHECK_FPU_ERR_PROFILE(MAIN_DIAG_SYSTEM_ERR, DETAILED_DIAG_FPU_ERR_BEFORE_AXISPROFILE,
+                            m_profileBasicInfo.m_profileName.c_str(), "INPUT data analysis");
+
+  // Interpret the new AT data
+  m_profileCategory->getStatusControlInternal()->analyzeStatusWord();
+
+  const ProfileAssignedInfo profileAssignedInfo = m_mappingHandler->getProfileAssignedInfo();
+  if (profileAssignedInfo.m_input.m_diagcode)
+  {
+    static_cast<AxisProfileDiagMsg*>(m_diagMsgInterface)->analyzeDiagMsg();
+  }
+
+  APR_CHECK_FPU_ERR_PROFILE(MAIN_DIAG_SYSTEM_ERR, DETAILED_DIAG_FPU_ERR_DURING_AXISPROFILE,
+                            m_profileBasicInfo.m_profileName.c_str(), "INPUT data analysis");
+}
+
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // ----------------------------------------- External Interface ------------------------------------------- //
 

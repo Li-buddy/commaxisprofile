@@ -58,7 +58,7 @@ namespace comm::axisprofile::category_drive
   /// @brief Container of all available output mapping items
   static const std::vector<OutputMappingValueID> AVAILABLE_OUTPUT_MAPPING
   {
-    OutputMappingValueID::CONTROLWORD, OutputMappingValueID::POSITION, OutputMappingValueID::VELOCITY,
+    OutputMappingValueID::CONTROLWORD, OutputMappingValueID::POSITION, OutputMappingValueID::POSITION_EXTENSION, OutputMappingValueID::VELOCITY,
     OutputMappingValueID::TORQUE_FORCE, OutputMappingValueID::TORQUE_VEL_LIMIT_HIGH, OutputMappingValueID::TORQUE_VEL_LIMIT_LOW,
     OutputMappingValueID::OP_MODE
   };

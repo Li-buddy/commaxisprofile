@@ -399,6 +399,7 @@ namespace comm::axisprofile
     std::int32_t m_cmdVelocity {0};           ///< commanded velocity of the control
     TorqueDataMDT m_cmdTorqueForceInfo {0};   ///< commanded torque force information of the control
     std::int8_t m_opMode {0};                 ///< operation mode
+    std::int16_t m_cmdPositionExtension {0};  ///< signed Q15 fraction of the commanded position
   }DataMDT;
 
   /// @brief single bit structure
@@ -553,6 +554,9 @@ namespace comm::axisprofile
     ByteBitStruct m_ioInReference {0};                        ///< io reference state
     SingleBitStruct m_bitStatusHomed {0};                     ///< bit status of homed
 
+    // should ways the last one
+    bool m_isValid {false};                                   ///< indicates if the acknowledge telegram is valid, i.e., one frame lost
+
     /// @brief Reset all feedback data, called in booting.
     void reset()
     {
@@ -572,6 +576,8 @@ namespace comm::axisprofile
       m_signalStatusword = {0};
       m_ioInReference.m_byte = 0;
       m_bitStatusHomed = {0};
+
+      m_isValid = false;
     }
   }AcknowledgeTelegram;
 

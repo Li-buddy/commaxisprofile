@@ -201,6 +201,7 @@ namespace comm::axisprofile
   {
     bool m_controlWord;           ///< Check if control word is assigned
     bool m_position;              ///< Check if command position is assigned
+    bool m_positionExtension;     ///< Check if command position extension is assigned
     bool m_velocity;              ///< Check if command velocity is assigned
     bool m_torqueForce;           ///< Check if command torque/force is assigned
     bool m_torqueVelLimHigh;      ///< Check if command torque/force high velocity limit is assigned
@@ -212,7 +213,7 @@ namespace comm::axisprofile
     bool m_signalControlWord;      ///< flag to indicate whether signal status word is assigned.
 
     /// @brief Constructor using a single value
-    explicit ProfileOutputAssignedInfo(bool assigned): m_controlWord(assigned), m_position(assigned), m_velocity(assigned),
+    explicit ProfileOutputAssignedInfo(bool assigned): m_controlWord(assigned), m_position(assigned), m_positionExtension(assigned), m_velocity(assigned),
                                                        m_torqueForce(assigned), m_torqueVelLimHigh(assigned), m_torqueVelLimLow(assigned),
                                                        m_opMode(assigned), m_userPDOs(assigned), m_setReference(assigned), m_referenceOffset(assigned),
                                                        m_signalControlWord(assigned) 

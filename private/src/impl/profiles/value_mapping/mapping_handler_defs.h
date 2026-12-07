@@ -96,6 +96,7 @@ namespace comm
       IO_SET_REFERENCE,      ///< same interface as homing and set-pos-abs
       IO_REFERENCE_OFFSET,   ///< the offset value(related to scaling)
       SIGNAL_CONTROL_WORD,   ///< signal CONTROL word
+      POSITION_EXTENSION,    ///< position extension for 16bit position value
     };
 
     /// @brief Group of input/output mapping items
@@ -258,6 +259,7 @@ namespace comm
       const std::string IO_SET_REFERENCE = "io-encoder-set-reference";    ///< set-pos-abs
       const std::string IO_REFERENCE_OFFSET = "io-encoder-reference-offset";  ///< the offset value
       const std::string SIGNAL_CONTROL_WORD = "signal-control-word";          ///< signal control word
+      const std::string POSITION_EXTENSION = "position-extension";            ///< position extension for 16bit position value
     } AprOutputMappingValueIDStrings;                                     ///< string
 
     //! @brief Supported input mapping value IDs as description
@@ -322,6 +324,7 @@ namespace comm
       const std::string IO_SET_REFERENCE    = "Optional, trigger to set reference";          ///< same interface as homing and set-pos-abs
       const std::string IO_REFERENCE_OFFSET = "Optional, the IO reference offset";           ///< the offset value
       const std::string SIGNAL_CONTROL_WORD = "Optional, the signal control word";           ///< Signal control word
+      const std::string POSITION_EXTENSION = "Optional signed 16-bit Q15 fraction of the cyclic position command. Raw counts = position + position-extension / 32768. Requires a 32-bit position output on the same drive axis.";
     } AprOutputMappingValueIDDescriptions; //!< description
 
     //! @brief Mapping group as String
@@ -389,6 +392,7 @@ namespace comm
       if (buffer.compare(AprOutputMappingValueIDStrings.IO_SET_REFERENCE) == 0)  { return OutputMappingValueID::IO_SET_REFERENCE; }
       if (buffer.compare(AprOutputMappingValueIDStrings.IO_REFERENCE_OFFSET) == 0){ return OutputMappingValueID::IO_REFERENCE_OFFSET; }
       if (buffer.compare(AprOutputMappingValueIDStrings.SIGNAL_CONTROL_WORD) == 0){ return OutputMappingValueID::SIGNAL_CONTROL_WORD; }
+      if(buffer.compare(AprOutputMappingValueIDStrings.POSITION_EXTENSION) == 0){ return OutputMappingValueID::POSITION_EXTENSION; }
       return OutputMappingValueID::UNKNOWN;
     }
 
@@ -415,6 +419,7 @@ namespace comm
         case OutputMappingValueID::IO_SET_REFERENCE:    return AprOutputMappingValueIDStrings.IO_SET_REFERENCE;
         case OutputMappingValueID::IO_REFERENCE_OFFSET: return AprOutputMappingValueIDStrings.IO_REFERENCE_OFFSET;
         case OutputMappingValueID::SIGNAL_CONTROL_WORD: return AprOutputMappingValueIDStrings.SIGNAL_CONTROL_WORD;
+        case OutputMappingValueID::POSITION_EXTENSION:  return AprOutputMappingValueIDStrings.POSITION_EXTENSION;
         default:                                        return AprOutputMappingValueIDStrings.UNKNOWN;
       }
     }
@@ -442,6 +447,7 @@ namespace comm
         case OutputMappingValueID::IO_SET_REFERENCE:    return AprOutputMappingValueIDDescriptions.IO_SET_REFERENCE;
         case OutputMappingValueID::IO_REFERENCE_OFFSET: return AprOutputMappingValueIDDescriptions.IO_REFERENCE_OFFSET;
         case OutputMappingValueID::SIGNAL_CONTROL_WORD: return AprOutputMappingValueIDDescriptions.SIGNAL_CONTROL_WORD;
+        case OutputMappingValueID::POSITION_EXTENSION:  return AprOutputMappingValueIDDescriptions.POSITION_EXTENSION;
         default:                                        return AprOutputMappingValueIDDescriptions.UNKNOWN;
       }
     }

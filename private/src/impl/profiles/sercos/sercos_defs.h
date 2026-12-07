@@ -126,6 +126,7 @@ namespace comm::axisprofile::sercos
   static const std::map<OutputMappingValueID, MappingCfgInfo> OUTPUT_ALL_MAPPING
   {
     {OutputMappingValueID::CONTROLWORD, {MappingGroup::BASE, true}}, {OutputMappingValueID::POSITION, {MappingGroup::BASE, false}},
+    {OutputMappingValueID::POSITION_EXTENSION, {MappingGroup::BASE, false}},
     {OutputMappingValueID::VELOCITY, {MappingGroup::VELOCITY, false}}, {OutputMappingValueID::TORQUE_FORCE, {MappingGroup::TORQUE_FORCE, false}},
     {OutputMappingValueID::TORQUE_VEL_LIMIT_HIGH, {MappingGroup::TORQUE_FORCE, false}}, {OutputMappingValueID::TORQUE_VEL_LIMIT_LOW, {MappingGroup::TORQUE_FORCE, false}},
     {OutputMappingValueID::USER_PDO_OUTPUT_1, {MappingGroup::USER_PDO, false}}, {OutputMappingValueID::USER_PDO_OUTPUT_2, {MappingGroup::USER_PDO, false}},
