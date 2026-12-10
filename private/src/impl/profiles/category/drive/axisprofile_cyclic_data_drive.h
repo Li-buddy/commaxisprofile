@@ -122,5 +122,6 @@ namespace comm::axisprofile
     MasterDataTelegram*           m_telegramMDT {};      ///< Pointer to the Master Data Telegram (MDT)
     TorqueStatusFn                m_torqueStatusFn {};   ///< function pointer to the torque velocity limit status check function
     IAxisProfilePropertyInternal* m_property {};         ///< Pointer to the property interface
+    bool                          m_highPrecisionPos {false}; ///< Indicates if high precision position is enabled
   };
 }

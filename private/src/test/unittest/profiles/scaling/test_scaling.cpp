@@ -58,6 +58,7 @@ HRESULT TestScaling::doTest()
   hResult |= testGetDeviceType();
   hResult |= testModuloMethods();
   hResult |= testOutOfRangeHandling();
+  hResult |= testPositionExtension();
 
   ProfileBasicInfo profileBasicInfo;
   canopen::ScalingStrategyCoEDrive scaling{profileBasicInfo};
@@ -462,3 +463,93 @@ HRESULT TestScaling::testOutOfRangeHandling()
   return hResult;
 }
 
+HRESULT TestScaling::testPositionExtension()
+{
+  ProfileBasicInfo profileBasicInfo;
+  canopen::ScalingStrategyCoEDrive scaling {profileBasicInfo};
+  scaling.m_posScalingLSBWeight = 2.0;
+  scaling.m_posScalingLSBWeight_inv = 0.5;
+  scaling.setOutOfRangeErrLimit(2U);
+
+  constexpr auto minPosition = std::numeric_limits<std::int32_t>::min();
+  constexpr auto maxPosition = std::numeric_limits<std::int32_t>::max();
+  const double scaledMin = static_cast<double>(minPosition) * 2.0;
+  const double scaledMax = static_cast<double>(maxPosition) * 2.0;
+
+  const struct
+  {
+    double m_scaledPosition;
+    PositionDataMDT m_expected;
+    std::uint32_t m_clampCount;
+    bool m_reported;
+  } cases[] {
+    // Zero produces zero in both fields.
+    {0.0, {0, 0}, 0U, false},
+
+    // An exact integer raw position (12.0) needs a zero extension.
+    {24.0, {12, 0}, 0U, false},
+
+    // Raw 12.75 splits into base 12 and extension 0.75 * 32768.
+    {25.5, {12, 24576}, 0U, false},
+
+    // Raw -12.75 truncates toward zero to base -12 and keeps a negative fraction.
+    {-25.5, {-12, -24576}, 0U, false},
+
+    // Raw -0.5 truncates to base zero. The extension carries the sign.
+    {-1.0, {0, -16384}, 0U, false},
+
+    // The fractional part gives 1.5 extension counts, which truncates to 1.
+    {2.0 + 3.0 / 32768.0, {1, 1}, 0U, false},
+
+    // A residual just below one raw count truncates to 32767 without clamping.
+    {3.99998, {1, 32767}, 0U, false},
+
+    // Half a raw count below INT32_MAX still preserves the fraction.
+    {scaledMax - 1.0, {maxPosition - 1, 16384}, 0U, false},
+
+    // The exact lower limit is valid and leaves the clamp count at zero.
+    {scaledMin, {minPosition, 0}, 0U, false},
+
+    // The exact upper limit is also valid with zero extension.
+    {scaledMax, {maxPosition, 0}, 0U, false},
+
+    // Half a raw count above INT32_MAX clamps the base and clears the extension.
+    // This is the first clamped sample, so the count is 1.
+    {scaledMax + 1.0, {maxPosition, 0}, 1U, false},
+
+    // NaN uses the existing zero fallback. This second consecutive invalid
+    // sample reaches the threshold, sets the reported flag, and resets the count.
+    {std::numeric_limits<double>::quiet_NaN(), {0, 0}, 0U, true},
+
+    // Negative infinity clamps to INT32_MIN. The count advances again,
+    // and the reported flag stays set because the input is still invalid.
+    {-std::numeric_limits<double>::infinity(), {minPosition, 0}, 1U, true},
+
+    // A valid fractional input restores normal conversion and clears both
+    // the clamp count and the reported flag.
+    {-1.0, {0, -16384}, 0U, false},
+  };
+
+  for (const auto& testCase : cases)
+  {
+    const auto position = scaling.convertPositionScaledToRawWithExtension(testCase.m_scaledPosition);
+    if (position.m_cmdPosBase != testCase.m_expected.m_cmdPosBase || position.m_cmdPosExt != testCase.m_expected.m_cmdPosExt ||
+        scaling.getOutOfRangeErrCnt(ScalingDataCategory::SCALINGDATA_POSITION) != testCase.m_clampCount ||
+        scaling.m_positionClamp.reported != testCase.m_reported)
+    {
+      error(L"Unexpected extended position or clamp state for scaled position %.17g.", testCase.m_scaledPosition);
+      return E_FAIL;
+    }
+  }
+
+  // A standard conversion begins the same consecutive-clamp sequence.
+  const auto position = scaling.convertPositionScaledToRaw(scaledMin - 1.0);
+  const auto extended = scaling.convertPositionScaledToRawWithExtension(scaledMax + 1.0);
+  if (position != minPosition || extended.m_cmdPosBase != maxPosition || extended.m_cmdPosExt != 0 ||
+      scaling.getOutOfRangeErrCnt(ScalingDataCategory::SCALINGDATA_POSITION) != 0U || !scaling.m_positionClamp.reported)
+  {
+    error(L"The standard and extended position conversions must share the clamp state.");
+    return E_FAIL;
+  }
+  return S_OK;
+}

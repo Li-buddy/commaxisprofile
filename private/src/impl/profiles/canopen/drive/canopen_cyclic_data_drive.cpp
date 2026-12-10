@@ -69,6 +69,8 @@ AxisProfileResult CanopenCyclicDataDrive::initAllSharedData()
     return AxisProfileResult::ERR_EXEC_NULL;
   }
 
+  m_highPrecisionPos = m_sharingHandler->getMappingHandlerIF()->getProfileAssignedInfo().m_output.m_positionExtension;
+
   return AxisProfileResult::STS_OK;
 }
 
@@ -94,10 +96,20 @@ AxisProfileResult CanopenCyclicDataDrive::setCommandValuesDevice(CommandValuesDe
 {
   APR_CHECK_FPU_ERR_PROFILE(MAIN_DIAG_SYSTEM_ERR, DETAILED_DIAG_FPU_ERR_BEFORE_AXISPROFILE,
                         m_profileBasicInfo.m_profileName.c_str(), "scaling of OUTPUT data");
-
-  double convertedValue = commandValues.m_commandPosition;
-  m_telegramMDT->m_mdtData.m_cmdPosition = m_scaling->convertPositionScaledToRaw(convertedValue - m_scaling->getHomeOffset());
-  convertedValue = commandValues.m_commandVelocity;
+    
+  const double position = commandValues.m_commandPosition - m_scaling->getHomeOffset();
+  if (m_highPrecisionPos)
+  {
+    const auto raw = m_scaling->convertPositionScaledToRawWithExtension(position);
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosBase = raw.m_cmdPosBase;
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosExt = raw.m_cmdPosExt;
+  }
+  else
+  {
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosBase = m_scaling->convertPositionScaledToRaw(position);
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosExt = 0;
+  }
+  double convertedValue = commandValues.m_commandVelocity;
   m_telegramMDT->m_mdtData.m_cmdVelocity = m_scaling->convertVelocityScaledToRaw(convertedValue);
   convertedValue = commandValues.m_commandTorqueForce;
   m_telegramMDT->m_mdtData.m_cmdTorqueForceInfo.m_cmdTorqueForce = m_scaling->convertTorqueScaledToRaw(convertedValue);

@@ -180,6 +180,11 @@ namespace comm
       /// @brief This method gets the maximum number of times the data can be out of range.
       /// @return the maximum number of times
       virtual std::uint32_t getOutOfRangeErrLimit() const = 0;
+
+      /// @brief Convert a drive-scaled position to a base and a signed Q15 extension.
+      /// @param[in] scaledInternalValue Position in internal units after subtracting the home offset.
+      /// @return Truncated position components. Clamped commands have a zero extension.
+      virtual PositionDataMDT convertPositionScaledToRawWithExtension(double scaledInternalValue) const = 0;
     };
   }
 }

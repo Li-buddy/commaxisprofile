@@ -137,18 +137,18 @@ AxisProfileResult Scaling::checkScalingUniform() const
   }
 
   if((PosScalingType::ROTARY == m_positionType)
-  && (VelScalingType::ROTARY == m_velocityType)
-  && (AccScalingType::ROTARY == m_accelerationType) )
+      && (VelScalingType::ROTARY == m_velocityType)
+      && (AccScalingType::ROTARY == m_accelerationType) )
   {
     return AxisProfileResult::STS_OK;
   }
 
   if((PosScalingType::LINEAR == m_positionType)
-  && (VelScalingType::LINEAR == m_velocityType)
-  && (AccScalingType::LINEAR == m_accelerationType))
+      && (VelScalingType::LINEAR == m_velocityType)
+      && (AccScalingType::LINEAR == m_accelerationType))
   {
     if(m_velMetrication == m_posMetrication
-    && m_velMetrication == m_accMetrication)
+        && m_velMetrication == m_accMetrication)
     {
       return AxisProfileResult::STS_OK;
     }
@@ -255,6 +255,37 @@ AxisProfileResult Scaling::executeCalcScalingLSBWeights()
   return result;
 }
 
+template<typename T>
+T Scaling::clampCast(double value, bool& clamped)
+{
+  static_assert(std::is_same_v<T, std::int16_t> || std::is_same_v<T, std::int32_t>);
+
+  constexpr double MAX_VAL = static_cast<double>(std::numeric_limits<T>::max());
+  constexpr double MIN_VAL = static_cast<double>(std::numeric_limits<T>::min());
+
+  clamped = false;
+
+  if (std::isnan(value))
+  {
+    clamped = true;
+    return T {0};
+  }
+
+  if (value > MAX_VAL)
+  {
+    clamped = true;
+    return std::numeric_limits<T>::max();
+  }
+
+  if (value < MIN_VAL)
+  {
+    clamped = true;
+    return std::numeric_limits<T>::min();
+  }
+
+  return static_cast<T>(value);
+}
+
 // Data converter
 double Scaling::convertPositionRawToScaled(std::int32_t rawTelegramValue) const
 {
@@ -263,9 +294,8 @@ double Scaling::convertPositionRawToScaled(std::int32_t rawTelegramValue) const
 }
 
 template<typename T>
-T Scaling::convertScaledToRaw(double scaledInternalValue, double inverseWeight, ClampState& state, const char* valueName) const
+Scaling::ClampedRawValue<T> Scaling::clampRawValue(double rawValue, ClampState& state, const char* valueName) const
 {
-  const double rawValue = scaledInternalValue * inverseWeight;
   bool clamped = false;
   const T rawTelegramValue = clampCast<T>(rawValue, clamped);
   if (!clamped)
@@ -276,12 +306,33 @@ T Scaling::convertScaledToRaw(double scaledInternalValue, double inverseWeight, 
   {
     reportClampError(rawValue, rawTelegramValue, state, valueName);
   }
-  return rawTelegramValue;
+  return {rawTelegramValue, clamped};
+}
+
+template<typename T>
+T Scaling::convertScaledToRaw(double scaledInternalValue, double inverseWeight, ClampState& state, const char* valueName) const
+{
+  return clampRawValue<T>(scaledInternalValue * inverseWeight, state, valueName).m_value;
 }
 
 std::int32_t Scaling::convertPositionScaledToRaw(double scaledInternalValue) const
 {
   return convertScaledToRaw<std::int32_t>(scaledInternalValue, getPosScalingLSBWeight_inv(), m_positionClamp, "Position");
+}
+
+PositionDataMDT Scaling::convertPositionScaledToRawWithExtension(double scaledInternalValue) const
+{
+  constexpr double Q15_SCALE = 32768.0;
+  const double rawPosition = scaledInternalValue * getPosScalingLSBWeight_inv();
+  const auto base = clampRawValue<std::int32_t>(rawPosition, m_positionClamp, "Position");
+  if (base.m_clamped)
+  {
+    return {base.m_value, 0};
+  }
+
+  // The base is truncated toward zero, so the residual is strictly between -1 and 1.
+  const double residual = rawPosition - static_cast<double>(base.m_value);
+  return {base.m_value, static_cast<std::int16_t>(residual * Q15_SCALE)};
 }
 
 double Scaling::convertVelocityRawToScaled(std::int32_t rawTelegramValue) const
@@ -315,16 +366,16 @@ void Scaling::reportClampError(double rawValue, T rawTelegramValue, ClampState& 
   }
 
   Dia::sendDiagnosis(MAIN_DIAG_SCALING_ERR, DETAILED_DIAG_SCALING_VALUE_CLAMPED, m_profileBasicInfo.m_profileName.c_str(),
-                      __FILE__, __FUNCTION__, __LINE__,
-                      "%s data of profile [%s]. "
-                      "Raw value [%.17g] exceeds range [%d, %d]. "
-                      "Clamped output [%d].",
-                      valueName,
-                      m_profileBasicInfo.m_profileName.c_str(),
-                      rawValue,
-                      static_cast<int>(std::numeric_limits<T>::min()),
-                      static_cast<int>(std::numeric_limits<T>::max()),
-                      static_cast<int>(rawTelegramValue));
+                     __FILE__, __FUNCTION__, __LINE__,
+                     "%s data of profile [%s]. "
+                     "Raw value [%.17g] exceeds range [%d, %d]. "
+                     "Clamped output [%d].",
+                     valueName,
+                     m_profileBasicInfo.m_profileName.c_str(),
+                     rawValue,
+                     static_cast<int>(std::numeric_limits<T>::min()),
+                     static_cast<int>(std::numeric_limits<T>::max()),
+                     static_cast<int>(rawTelegramValue));
   state.reported = true;
 }
 

@@ -105,6 +105,9 @@ private: // Methods
   /// @return S_OK, when tests were successful.
   HRESULT testOutOfRangeHandling();
 
+  /// @brief Test the position extension and its shared position clamp state.
+  HRESULT testPositionExtension();
+
 private: // data
 
   const std::vector<TestData> m_testDataSet;

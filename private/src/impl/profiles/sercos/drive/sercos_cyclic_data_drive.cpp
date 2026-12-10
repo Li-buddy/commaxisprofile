@@ -69,6 +69,8 @@ AxisProfileResult SercosCyclicDataDrive::initAllSharedData()
     return AxisProfileResult::ERR_EXEC_NULL;
   }
 
+  m_highPrecisionPos = m_sharingHandler->getMappingHandlerIF()->getProfileAssignedInfo().m_output.m_positionExtension;
+
   return AxisProfileResult::STS_OK;
 }
 
@@ -98,15 +100,25 @@ AxisProfileResult SercosCyclicDataDrive::setCommandValuesDevice(CommandValuesDev
   // work around for control based homing
   if (AxisprofileCommandState::CMD_STATE_ACTIVE == m_command->getAxisProfileCommandState(AxisProfileCommandType::CMD_SET_REFERENCING_POS))
   {
-    m_telegramMDT->m_mdtData.m_cmdPosition = m_telegramAT->m_atData.m_actualPosition;
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosBase = m_telegramAT->m_atData.m_actualPosition;
     m_telegramMDT->m_mdtData.m_cmdVelocity = m_telegramAT->m_atData.m_actualVelocity;
     m_telegramMDT->m_mdtData.m_cmdTorqueForceInfo.m_cmdTorqueForce = m_telegramAT->m_atData.m_actualTorqueInfo.m_actualTorqueForce;
     return AxisProfileResult::STS_OK;
   }
 
-  double convertedValue = commandValues.m_commandPosition;
-  m_telegramMDT->m_mdtData.m_cmdPosition = m_scaling->convertPositionScaledToRaw(convertedValue - m_scaling->getHomeOffset());
-  convertedValue = commandValues.m_commandVelocity;
+  const double position = commandValues.m_commandPosition - m_scaling->getHomeOffset();
+  if (m_highPrecisionPos)
+  {
+    const auto raw = m_scaling->convertPositionScaledToRawWithExtension(position);
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosBase = raw.m_cmdPosBase;
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosExt = raw.m_cmdPosExt;
+  }
+  else
+  {
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosBase = m_scaling->convertPositionScaledToRaw(position);
+    m_telegramMDT->m_mdtData.m_cmdPosition.m_cmdPosExt = 0;
+  }
+  double convertedValue = commandValues.m_commandVelocity;
   m_telegramMDT->m_mdtData.m_cmdVelocity = m_scaling->convertVelocityScaledToRaw(convertedValue);
   convertedValue = commandValues.m_commandTorqueForce;
   m_telegramMDT->m_mdtData.m_cmdTorqueForceInfo.m_cmdTorqueForce = m_scaling->convertTorqueScaledToRaw(convertedValue);

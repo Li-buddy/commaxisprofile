@@ -76,7 +76,7 @@ namespace comm::axisprofile
 
   // ---------------------------------------------------------------------------
   // Declaration of classes and structures
-  // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------   
   //! @brief structure of calculating LSB weight
   typedef struct CalcScalingLSBWeightsMethod
   {
@@ -118,6 +118,7 @@ namespace comm::axisprofile
     double getHomeOffset() const final;
     double convertPositionRawToScaled(std::int32_t rawTelegramValue) const override;
     std::int32_t convertPositionScaledToRaw(double scaledInternalValue) const override;
+    PositionDataMDT convertPositionScaledToRawWithExtension(double scaledInternalValue) const final;
     double convertVelocityRawToScaled(std::int32_t rawTelegramValue) const final;
     std::int32_t convertVelocityScaledToRaw(double scaledInternalValue) const final;
     double convertTorqueRawToScaled(std::int16_t rawTelegramValue) const final;
@@ -182,41 +183,23 @@ namespace comm::axisprofile
   /// @param[out] clamped True for NaN or an out-of-range value; false otherwise.
   /// @return The in-range value truncated toward zero, the nearest bound if out of range, or zero for NaN.
     template<typename T>
-    static T clampCast(double value, bool& clamped) noexcept
-    {
-      static_assert(std::is_same_v<T, std::int16_t> || std::is_same_v<T, std::int32_t>);
-
-      constexpr double MAX_VAL = static_cast<double>(std::numeric_limits<T>::max());
-      constexpr double MIN_VAL = static_cast<double>(std::numeric_limits<T>::min());
-
-      clamped = false;
-
-      if (std::isnan(value))
-      {
-        clamped = true;
-        return T {0};
-      }
-
-      if (value > MAX_VAL)
-      {
-        clamped = true;
-        return std::numeric_limits<T>::max();
-      }
-
-      if (value < MIN_VAL)
-      {
-        clamped = true;
-        return std::numeric_limits<T>::min();
-      }
-
-      return static_cast<T>(value);
-    }
+    static T clampCast(double value, bool& clamped);
 
     /// @brief Update clamping counter.
     /// @return True when the reporting threshold is reached.
     bool updateClampCounter(ClampState& counter) const;
 
   private: // methods
+
+    template<typename T>
+    struct ClampedRawValue
+    {
+      T m_value;
+      bool m_clamped;
+    };
+
+    template<typename T>
+    ClampedRawValue<T> clampRawValue(double rawValue, ClampState& state, const char* valueName) const;
 
     /// @brief Convert a scaled value to raw telegram counts.
     ///        Report one diagnostic per run of consecutive clamped conversions that reaches the configured threshold.

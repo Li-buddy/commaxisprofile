@@ -370,12 +370,13 @@ namespace comm::axisprofile
     WordBits m_bits;            ///< word bit field
   }WordStruct;
 
+  /// @brief The torque/force information of the drive in Acknowledge Telegram (AT)
   struct TorqueDataAT
   {
     std::int16_t m_actualTorqueForce {0}; ///< current torque/force of the drive
     WordStruct m_torqueLimitStatus {};    ///< torque velocity limit violation status. Take note: for COE only contain one byte!!
   };
-
+  
   /// @brief Acknowledge Telegram (AT) data.
   typedef struct DataAT
   {
@@ -392,14 +393,20 @@ namespace comm::axisprofile
     std::int32_t m_velLimitLow {0};          ///< torque low velocity limit value
   };
 
+  /// @brief Base and signed Q15 extension of a raw position command.
+  struct PositionDataMDT
+  {
+    std::int32_t m_cmdPosBase;       ///< the basic position command in raw counts
+    std::int16_t m_cmdPosExt;        ///< the signed Q15 extension of the position command in raw counts
+  };
+
   /// @brief Master Data Telegram (MDT) data.
   typedef struct DataMDT
   {
-    std::int32_t m_cmdPosition {0};           ///< commanded position of the control
+    PositionDataMDT m_cmdPosition {};         ///< commanded position of the control
     std::int32_t m_cmdVelocity {0};           ///< commanded velocity of the control
     TorqueDataMDT m_cmdTorqueForceInfo {0};   ///< commanded torque force information of the control
     std::int8_t m_opMode {0};                 ///< operation mode
-    std::int16_t m_cmdPositionExtension {0};  ///< signed Q15 fraction of the commanded position
   }DataMDT;
 
   /// @brief single bit structure
@@ -537,7 +544,7 @@ namespace comm::axisprofile
     std::uint8_t statusBitOffset {0};                         ///< The bit offset in the signal status word.
     std::uint8_t controlBitOffset {0};                        ///< The bit offset in the signal control word.
   };
-
+  
 #pragma pack(push, 1)
   /// @brief Acknowledge Telegram (AT) container. Used to receive data from the device.
   /// TODO: AT is SEROCS specific, renaming to InputTelegram.

@@ -73,6 +73,10 @@ namespace test
     double getHomeOffset() const override { return m_homeOffset;}
     double convertPositionRawToScaled(const std::int32_t /*rawTelegramValue*/) const override { return 1.0;};
     std::int32_t convertPositionScaledToRaw(const double /*scaledInternalValue*/) const override { return 1;};
+    comm::axisprofile::PositionDataMDT convertPositionScaledToRawWithExtension(double scaledInternalValue) const override
+    {
+      return {convertPositionScaledToRaw(scaledInternalValue), 0};
+    }
     double convertVelocityRawToScaled(std::int32_t /*rawTelegramValue*/) const override { return 1.0; };
     std::int32_t convertVelocityScaledToRaw(double /*scaledInternalValue*/) const override { return 1; };
     double convertTorqueRawToScaled(std::int16_t /*rawTelegramValue*/) const override { return 1.0; };

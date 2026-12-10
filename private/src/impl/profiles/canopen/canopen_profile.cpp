@@ -208,10 +208,10 @@ AxisProfileResult CanopenProfile::processDataMdt(std::uint8_t* dataByteArray)
       data = reinterpret_cast<std::uint8_t*>(&(m_telegramMDT.m_controlWord.m_word));
       break;
     case OutputMappingValueID::POSITION:
-      data = reinterpret_cast<std::uint8_t*>(&(m_telegramMDT.m_mdtData.m_cmdPosition));
+      data = reinterpret_cast<std::uint8_t*>(&(m_telegramMDT.m_mdtData.m_cmdPosition.m_cmdPosBase));
       break;
     case OutputMappingValueID::POSITION_EXTENSION:
-      data = reinterpret_cast<std::uint8_t*>(&(m_telegramMDT.m_mdtData.m_cmdPositionExtension));
+      data = reinterpret_cast<std::uint8_t*>(&(m_telegramMDT.m_mdtData.m_cmdPosition.m_cmdPosExt));
       break;
     case OutputMappingValueID::VELOCITY:
       data = reinterpret_cast<std::uint8_t*>(&(m_telegramMDT.m_mdtData.m_cmdVelocity));
