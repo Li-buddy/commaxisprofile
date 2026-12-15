@@ -107,6 +107,7 @@ namespace comm::axisprofile::canopen
   constexpr std::uint16_t CANOPEN_TORQUE_TYPE_METHOD_MASK   = 0x0007;  ///< torque data scaling type (0x2906:01), Scaling method mask (Bits 2-0)
 
   constexpr std::uint16_t CANOPEN_TORQUE_TYPE_UNIT_OFFSET   = 0x0004;  ///< torque data scaling type (0x2906:01), Unit for linear scaling (Bit 4) bit offset
+  constexpr std::uint16_t CANOPEN_TORQUE_TYPE_LOAD_REFERENCE = 0x0040; ///< 0x2906:01, data reference (Bit 6): 0 = motor shaft, 1 = load
 
   // ******************** OBJECT OFFSET ******************** //
   constexpr std::uint16_t OBJ_DIC_OFFSET = 0x800;  ///< object offset,for situations where a single address corresponds to multiple axes

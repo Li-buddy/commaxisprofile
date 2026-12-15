@@ -128,14 +128,16 @@ namespace comm::axisprofile
 
   protected: // methods
 
-    /// @brief This method convert torque value between SI and scaling value, convert the inputs from N*M/N/percentage value to SI value.
+    /// @brief Validate differing position and torque scaling types and convert percentage scaling to SI.
     /// @param[in]  posScalingType      position scaling type
     /// @param[in]  torqueScalingType   torque scaling type
-    /// @param[in]  rateTorqueForce     rate torque/force
+    /// @param[in]  rateTorqueForce     rated load torque or force
+    /// @param[in]  torqueAtMotorShaft  true if the torque/force data refer to the motor shaft
     /// @return     return the conversion success or error
     AxisProfileResult convertTorqueToSI(AxisProfileDeviceScalingType posScalingType,
                                         AxisProfileDeviceScalingType torqueScalingType,
-                                        double rateTorqueForce);
+                                        double rateTorqueForce,
+                                        bool torqueAtMotorShaft);
 
   protected: // data
 

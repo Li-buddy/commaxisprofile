@@ -51,9 +51,9 @@ ScalingStrategySoEDrive::ScalingStrategySoEDrive(ProfileBasicInfo& profileBasicI
 
 AxisProfileResult ScalingStrategySoEDrive::calcScalingLSBWeights()
 {
-  auto res = Scaling::executeCalcScalingLSBWeights();
-  res |= checkScalingUniform();
-  return res;
+  const auto scalingResult = Scaling::executeCalcScalingLSBWeights();
+  const auto uniformResult = checkScalingUniform();
+  return aprStatusFailed(scalingResult) ? scalingResult : uniformResult;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////
@@ -487,10 +487,11 @@ AxisProfileResult ScalingStrategySoEDrive::calcTorqueScalingLSBWeight()
                       m_rateTorqueForce);
   }
 
-  // if position and torque scaling type not same, conversion is needed.
+  // Check the torque data reference when the scaling types differ.
   if (torqueScalingType != posScalingType && posScalingType != AxisProfileDeviceScalingType::UNDEFINED)
   {
-    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce);
+    const bool torqueAtMotorShaft = (m_scalingData.m_torqueScalingType & SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE) == 0;
+    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce, torqueAtMotorShaft);
   }
   return result;
 }

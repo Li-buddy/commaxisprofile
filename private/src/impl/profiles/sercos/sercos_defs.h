@@ -86,6 +86,7 @@ namespace comm::axisprofile::sercos
   constexpr std::uint16_t SERCOS_SCA_TORQUE_TYPE_METHOD_LINEAR   = 0x0001;    ///< Sercos torque data scaling type (S-0-0086), Scaling method linear
   constexpr std::uint16_t SERCOS_SCA_TORQUE_TYPE_METHOD_ROT      = 0x0002;    ///< Sercos torque data scaling type (S-0-0086), Scaling method rotary
   constexpr std::uint16_t SERCOS_SCA_TORQUE_TYPE_UNIT_OFFSET     = 0x0004;    ///< Sercos torque data scaling type (S-0-0086), Unit for linear scaling (Bit 4) bit offset
+  constexpr std::uint16_t SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE  = 0x0040;    ///< S-0-0086, data reference (Bit 6): 0 = motor shaft, 1 = load
 
   // ******************** COMMAND ******************** //
   constexpr std::uint16_t SERCOS_COMMAND_NOT_SET                 = 0x0000;    ///< Sercos command input, not set command / clear command

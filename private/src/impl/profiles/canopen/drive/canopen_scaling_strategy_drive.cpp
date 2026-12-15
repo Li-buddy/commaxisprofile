@@ -56,10 +56,9 @@ ScalingStrategyCoEDrive::ScalingStrategyCoEDrive(ProfileBasicInfo& profileBasicI
 
 AxisProfileResult ScalingStrategyCoEDrive::calcScalingLSBWeights()
 {
-  //begin to calculate LSB (trigger from scaling)
-  auto res = Scaling::executeCalcScalingLSBWeights();//template method related to calpos calvel calacc, and so on
-  res |= checkScalingUniform();
-  return res;
+  const auto scalingResult = Scaling::executeCalcScalingLSBWeights();
+  const auto uniformResult = checkScalingUniform();
+  return aprStatusFailed(scalingResult) ? scalingResult : uniformResult;
 }
 
 AxisProfileResult ScalingStrategyCoEDrive::readPosScalingParamsSync()
@@ -374,10 +373,11 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
                       m_rateTorqueForce);
   }
 
-  // if position and torque scaling type not same, conversion is needed.
+  // Check the torque data reference when the scaling types differ.
   if (torqueScalingType != posScalingType && torqueScalingType != AxisProfileDeviceScalingType::UNDEFINED)
   {
-    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce);
+    const bool torqueAtMotorShaft = (m_unitTorque.m_torqueScalingType & CANOPEN_TORQUE_TYPE_LOAD_REFERENCE) == 0;
+    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce, torqueAtMotorShaft);
   }
   return result;
 }

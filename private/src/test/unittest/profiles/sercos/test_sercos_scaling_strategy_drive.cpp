@@ -266,9 +266,15 @@ HRESULT TestScalingStrategySoEDrive::testCalcTorqueScalingLSBWeight()
   const std::vector<TestTorqueData> testDataTorqueScaling 
   {
     // translPosFactor, translPosExponent,                                   ScaType, ScaFactor, ScaExpo, Input, Output,    Feed,  Nominal,       ExpVal, ExpMetrication,            ExpScalingType,                                 ExpErrorCode,                          Name
-    {                1,                -7, sercos::SERCOS_SCA_TORQUE_TYPE_METHOD_ROT,         1,      -2,     1,      1,      10,        1,         0.01,           true, TorqueScalingType::ROTARY,      AxisProfileResult::ERR_INVALID_ARGUMENT, L"Case: default values, scaling method 'Rotational' in N.m"},
+    {                1,                -7, sercos::SERCOS_SCA_TORQUE_TYPE_METHOD_ROT,         1,      -2,     3,      2, 100000u,     1000,         0.01,           true, TorqueScalingType::ROTARY,      AxisProfileResult::STS_OK,               L"Case: linear axis, motor shaft torque in Nm"},
     {                1,                -7, sercos::SERCOS_SCA_TORQUE_TYPE_METHOD_ROT |
-                                          (1U << sercos::SERCOS_SCA_TORQUE_TYPE_UNIT_OFFSET), 2,      -1,     1,      1,      10,        1, 0.2*0.112985,          false, TorqueScalingType::ROTARY,      AxisProfileResult::ERR_INVALID_ARGUMENT, L"Case: default values, scaling method 'Rotational' in inIbf"},
+                                          (1U << sercos::SERCOS_SCA_TORQUE_TYPE_UNIT_OFFSET), 2,      -1,     1,      1,      10,        1, 0.2*0.112985,          false, TorqueScalingType::ROTARY,      AxisProfileResult::STS_OK,               L"Case: linear axis, motor shaft torque in lbf-in"},
+    {                1,                -7, sercos::SERCOS_SCA_TORQUE_TYPE_METHOD_ROT |
+                                           sercos::SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE,     1,      -2,     3,      2, 100000u,     1000,         0.01,           true, TorqueScalingType::ROTARY,      AxisProfileResult::ERR_INVALID_ARGUMENT, L"Case: linear axis, load torque in Nm"},
+    {                1,                -7, sercos::SERCOS_SCA_TORQUE_TYPE_METHOD_LINEAR |
+                                           sercos::SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE,     1,       0,     1,      1, 100000u,     1000,            1,           true, TorqueScalingType::LINEAR,      AxisProfileResult::STS_OK,               L"Case: linear axis, load force in N"},
+    {                1,                -7, sercos::SERCOS_SCA_TORQUE_TYPE_METHOD_PCTG |
+                                           sercos::SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE,     1,      -1,     1,      1, 100000u,     1000,     0.1*2*PI,           true, TorqueScalingType::PERCENTAGE,  AxisProfileResult::STS_OK,               L"Case: linear axis, load percentage"},
     {                1,                -7, sercos::SERCOS_SCA_TORQUE_TYPE_METHOD_LINEAR |
                                           (1U << sercos::SERCOS_SCA_TORQUE_TYPE_UNIT_OFFSET), 2,      -1,     1,      1, 100000u,     1000,  0.2*4.44822,          false, TorqueScalingType::LINEAR,      AxisProfileResult::STS_OK,               L"Case: default values, scaling method 'linear' in Ibf"},
     {                1,                -7, sercos::SERCOS_SCA_TORQUE_TYPE_METHOD_PCTG,        1,      -1,      1,     1,  10000u,     1000,       1*2*PI,           true, TorqueScalingType::PERCENTAGE,  AxisProfileResult::STS_OK,               L"Case: scaling method 'percentage"},
@@ -304,6 +310,7 @@ HRESULT TestScalingStrategySoEDrive::testCalcTorqueScalingLSBWeight()
   auto& assign = mappingHandlerMockup.getProfileAssignedInfo();
   assign.m_input.m_torqueForce = true;
   assign.m_input.m_position = true;
+  assign.m_input.m_velocity = true;
   mappingHandlerMockup.setReturnValue(assign);
 
   AxisProfileSharingHandler sharingHandler(&profileTraceMockup);
@@ -317,10 +324,26 @@ HRESULT TestScalingStrategySoEDrive::testCalcTorqueScalingLSBWeight()
 
   mockFieldbusAdapter.m_returnValue = AxisProfileResult::STS_OK;
 
+  // Keep position, velocity and acceleration linear and load-referenced while varying S-0-0086.
+  constexpr std::uint16_t linearLoadScaling = 0x0041;
+  auto& params = paramRequestNodeMockSoE.m_fbsHelper;
+  hResult |= params.writeParam(S_0_0076_SCALING_POS_TYPE, linearLoadScaling);
+  hResult |= params.writeParam(S_0_0044_SCALING_VEL_TYPE, linearLoadScaling);
+  hResult |= params.writeParam(S_0_0160_SCALING_ACC_TYPE, linearLoadScaling);
+  RETURN_TEST_FAILED(hResult, L"Setting linear load scaling failed.");
+  testClass.loadBootingTasks();
   for (const auto& testCase : testDataTorqueScaling)
   {
     hResult |= runTestCaseTorqueScaling(paramRequestNodeMockSoE, testClass, testCase);
   }
+
+  // Motor shaft torque must not hide a unit mismatch between position and acceleration.
+  constexpr std::uint16_t linearLoadInches = linearLoadScaling | (1U << SERCOS_SCA_ACC_TYPE_UNIT_OFFSET);
+  hResult |= params.writeParam(S_0_0086_SCALING_TORQUE_TYPE, SERCOS_SCA_TORQUE_TYPE_METHOD_ROT);
+  hResult |= params.writeParam(S_0_0160_SCALING_ACC_TYPE, linearLoadInches);
+  RETURN_TEST_FAILED(hResult, L"Setting imperial acceleration scaling failed.");
+  actResult = testClass.calcScalingLSBWeights();
+  LOG_TEST_RESULT(actResult, L"Mixed metric and imperial scaling must fail.", AxisProfileResult::ERR_NOK);
 
   return hResult;
 }
@@ -341,10 +364,8 @@ HRESULT TestScalingStrategySoEDrive::runTestCaseTorqueScaling(test::MockEthercat
   paramRequestNode.m_fbsHelper.writeParam(S_0_0123_FEED_CONSTANT, testCaseData.m_feedConstant);
   printScalingParams(testCaseData);
 
-  //prepare related position data before torque scaling
-  scaling.calcPosScalingLSBWeight();
-  AxisProfileResult actResult = scaling.calcTorqueScalingLSBWeight();
-  LOG_TEST_RESULT(actResult, L"\nMethod did not fail with expected error code!", testCaseData.m_expResult);
+  const auto actResult = scaling.calcScalingLSBWeights();
+  LOG_TEST_RESULT(actResult, testCaseData.m_testName, testCaseData.m_expResult);
 
   LOG_TEST_RESULT(scaling.m_torqueType, L"\nTorque scaling type is not correct!", testCaseData.m_expTorqueType);
 

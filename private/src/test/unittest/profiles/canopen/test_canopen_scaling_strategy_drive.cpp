@@ -60,7 +60,7 @@ HRESULT TestCanopenScalingStrategyDrive::doInit()
 
   //create test data for torque
   m_unitTorqueLinear.m_torqueScalingType = CANOPEN_TORQUE_TYPE_METHOD_LINEAR;
-  m_unitTorqueRotary.m_torqueScalingType = CANOPEN_TORQUE_TYPE_METHOD_ROT;
+  m_unitTorqueRotary.m_torqueScalingType = CANOPEN_TORQUE_TYPE_METHOD_ROT | CANOPEN_TORQUE_TYPE_LOAD_REFERENCE;
   m_unitTorquePercent.m_torqueScalingType = CANOPEN_TORQUE_TYPE_METHOD_PCTG;
 
   m_vecTestDataValid.reserve(8);
@@ -83,7 +83,7 @@ HRESULT TestCanopenScalingStrategyDrive::doInit()
 
   m_vecTestDataSpecialWrong.reserve(1);
   m_vecTestDataSpecialWrong.emplace_back(TestData({std::bind(&TestCanopenScalingStrategyDrive::testCalcTorqueScalingLSBWeight, this, std::placeholders::_1),
-                                                   &m_unitTorqueRotary, AxisProfileResult::ERR_INVALID_ARGUMENT, L"test For Rotary Torque Type"}));
+                                                   &m_unitTorqueRotary, AxisProfileResult::ERR_INVALID_ARGUMENT, L"Linear axis with load-referenced torque"}));
 
   m_unitPosUndefine.m_bytes.byte3 = CANOPEN_POSITION_UNIT_ROTARY + 1;//create a wrong data
   m_unitVelUndefine.m_bytes.byte3 = CANOPEN_VELOCITY_UNIT_ROTARY + 1;//create a wrong data
@@ -127,9 +127,9 @@ HRESULT TestCanopenScalingStrategyDrive::doTest()
   {
     item.m_testFunctional(&item);
   }
-  testLoadLSBWeightsMethods();
   testReadScalingParamsSync();
-  testCalcScalingLSBWeights();
+  const HRESULT scalingResult = testCalcScalingLSBWeights();
+  RETURN_TEST_FAILED(scalingResult, L"Linear axis torque scaling failed.");
   testReadScalingParamsSyncFailed();
   log(L"\n<b>create test object with wrong data.</b>");
   for (const auto& item : m_vecTestDataWrong)
@@ -184,10 +184,42 @@ HRESULT TestCanopenScalingStrategyDrive::testReadScalingParamsSyncFailed()
 
 HRESULT TestCanopenScalingStrategyDrive::testCalcScalingLSBWeights()
 {
-  HRESULT tResult = S_OK;
-  m_testObject->m_scalingLSBWeightsMethods.clear();
-  m_testObject->calcScalingLSBWeights();
-  return tResult;
+  // The default position, velocity and acceleration objects all use linear scaling.
+  auto& params = m_sdoRequestNodeMockCoE->m_fbsHelper;
+  params.resetParam();
+  testLoadLSBWeightsMethods();
+
+  struct TorqueTestCase
+  {
+    std::uint16_t m_scalingType;
+    AxisProfileResult m_expResult;
+    const wchar_t* m_testName;
+  };
+  const TorqueTestCase testCases[] =
+  {
+    {CANOPEN_TORQUE_TYPE_METHOD_ROT,                                          AxisProfileResult::STS_OK,               L"Motor shaft torque"},
+    {CANOPEN_TORQUE_TYPE_METHOD_ROT    | CANOPEN_TORQUE_TYPE_LOAD_REFERENCE,  AxisProfileResult::ERR_INVALID_ARGUMENT, L"Load torque"},
+    {CANOPEN_TORQUE_TYPE_METHOD_LINEAR,                                       AxisProfileResult::STS_OK,               L"Motor shaft force"},
+    {CANOPEN_TORQUE_TYPE_METHOD_LINEAR | CANOPEN_TORQUE_TYPE_LOAD_REFERENCE,  AxisProfileResult::STS_OK,               L"Load force"},
+    {CANOPEN_TORQUE_TYPE_METHOD_PCTG,                                         AxisProfileResult::STS_OK,               L"Motor shaft percentage"},
+    {CANOPEN_TORQUE_TYPE_METHOD_PCTG   | CANOPEN_TORQUE_TYPE_LOAD_REFERENCE,  AxisProfileResult::STS_OK,               L"Load percentage"}
+  };
+  for (const auto& testCase : testCases)
+  {
+    const HRESULT writeResult = params.writeParam(0x2906, 1, testCase.m_scalingType);
+    RETURN_TEST_FAILED(writeResult, L"Overwrite CoE object 0x2906:01 failed.");
+    const auto result = m_testObject->calcScalingLSBWeights();
+    RETURN_TEST_RESULT(result, testCase.m_testName, testCase.m_expResult);
+  }
+
+  // Motor shaft torque must not hide rotary acceleration on a linear axis.
+  HRESULT writeResult = params.writeParam(0x2906, 1, CANOPEN_TORQUE_TYPE_METHOD_ROT);
+  const std::uint32_t rotaryAcceleration = CANOPEN_ACCELERATION_UNIT_ROTARY << 16;
+  writeResult |= params.overWriteParam(0x60AA, 0, std::uint32_t{0x00FF0000}, rotaryAcceleration);
+  RETURN_TEST_FAILED(writeResult, L"Setting rotary acceleration scaling failed.");
+  const auto result = m_testObject->calcScalingLSBWeights();
+  RETURN_TEST_RESULT(result, L"Mixed linear and rotary scaling must fail.", AxisProfileResult::ERR_NOK);
+  return S_OK;
 }
 
 HRESULT TestCanopenScalingStrategyDrive::testCalcPosScalingLSBWeight(const TestData* testData)
