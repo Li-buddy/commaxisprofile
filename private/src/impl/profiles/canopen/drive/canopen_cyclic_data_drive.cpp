@@ -81,8 +81,7 @@ AxisProfileResult CanopenCyclicDataDrive::getActualValuesDevice(ActualValuesDevi
   actualValues->m_actualVelocity = m_scaling->convertVelocityRawToScaled(m_telegramAT->m_atData.m_actualVelocity);
   actualValues->m_actualTorqueForce = m_scaling->convertTorqueRawToScaled(m_telegramAT->m_atData.m_actualTorqueInfo.m_actualTorqueForce);
   actualValues->m_torqueLimitStatus = m_torqueStatusFn(m_telegramAT->m_atData.m_actualTorqueInfo.m_torqueLimitStatus.m_bits);
-  actualValues->m_dataValid = (StateMachineState::RUNNING == (*m_stateMachineState)
-                               && (0 != m_telegramAT->m_statusWord.m_word)) ? true : false;
+  actualValues->m_dataValid = (StateMachineState::RUNNING == (*m_stateMachineState) && m_telegramAT->m_isValid);
 
   // only check FPU when there is no FPU error
   APR_CHECK_FPU_ERR_PROFILE(MAIN_DIAG_SCALING_ERR, DETAILED_DIAG_FPU_SCALING_VALUE_ERROR,

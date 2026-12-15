@@ -71,6 +71,8 @@ AxisProfileResult CanopenProfile::init()
   // Initialize the statusword with drive enabled
   m_telegramAT.m_statusWord.m_word = 1U;
   m_telegramAT.m_diagMsg.m_word = static_cast<std::uint32_t>(0U);
+  m_telegramAT.m_isValid = false;
+  m_telegramATOld.reset();
 
   return AxisProfile::init();
 }
@@ -181,16 +183,7 @@ AxisProfileResult CanopenProfile::processDataAt(std::uint8_t* dataByteArray)
     DatalayerHelper::copyBits(data, 0, dataByteArray, realTimeInfo.m_bitOffset, realTimeInfo.m_bitSize);
   }
 
-  APR_CHECK_FPU_ERR_PROFILE(MAIN_DIAG_SYSTEM_ERR, DETAILED_DIAG_FPU_ERR_BEFORE_AXISPROFILE,
-                        m_profileBasicInfo.m_profileName.c_str(), "INPUT data analysis");
-
-  // Interpret the new AT data
-  m_profileCategory->getStatusControlInternal()->analyzeStatusWord();
-  static_cast<AxisProfileDiagMsg*>(m_diagMsgInterface)->analyzeDiagMsg();
-
-  APR_CHECK_FPU_ERR_PROFILE(MAIN_DIAG_SYSTEM_ERR, DETAILED_DIAG_FPU_ERR_DURING_AXISPROFILE,
-                        m_profileBasicInfo.m_profileName.c_str(), "INPUT data analysis");
-
+  inputTelegramProcess();
   return result;
 }
 

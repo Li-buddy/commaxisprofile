@@ -49,6 +49,7 @@
 #include "cfg/node_profiles_scalingFactor.h"
 #include "cfg/node_profiles_use_checksum.h"
 #include "templates/node_state_simple.h"
+#include "templates/node_cfg_simple.h"
 
 // ---------------------------------------------------------------------------
 // Name Spaces
@@ -94,7 +95,11 @@ void NodeProfilesCreator::addNodes(ProviderMgr* mgr)
   //subnode under cfg node
   mgr->addNode(NodeTree.APR_PROFILES_WC,                             new NodeProfiles(mgr));                                  ///< axisprofile/profiles/[name]
   mgr->addNode(NodeTree.APR_PROFILES_CFG,                            new NodeProfilesConfig(mgr));                            ///< axisprofile/profiles/[name]/config
-
+  mgr->addNode(NodeTree.APR_PROFILES_CFG_SCALINGINFO_OUTOFRANGE_THRESHOLD,
+               new NodeCfgSimple<std::uint32_t, IScaling>(mgr,
+                                                          &IScaling::getOutOfRangeErrLimit,
+                                                          &IScaling::setOutOfRangeErrLimit,
+                                                          {"The max consecutive out of range count", ""}));
   // ----------------------------------------
   // ----------   backup restore  -----------
   // ----------------------------------------

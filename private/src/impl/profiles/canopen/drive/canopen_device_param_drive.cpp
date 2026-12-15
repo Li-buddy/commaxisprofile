@@ -19,6 +19,7 @@
 #include "helper/checksum_idn_list_helper.h"
 #include "helper/device_id_helper.h"
 #include "profiles/canopen/canopen_boot_params.h"
+#include "provider/provider_helper.h"
 #include <algorithm>
 
 // ---------------------------------------------------------------------------
@@ -430,8 +431,9 @@ AxisProfileResult CanopenDeviceParamDrive::readChecksumValueFromDevice(std::uint
   if (aprStatusFailed(result))
   {
     APR_TRACE_WARNING("%s, get checksum error", m_profileBasicInfo.m_profileTrace.createTraceMsg(result));
-    Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_READ_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(),
-                        __FILE__, __FUNCTION__, __LINE__, "Checksum, CoE DIN: %s, error: 0x%X", objDirToString(requestData.objEntry).c_str(), result);
+    Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_READ_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(), __FILE__, __FUNCTION__, __LINE__,
+                       "Checksum, CoE DIN: %s, error: 0x%X, please deactivate checksum with datalayer node:%s",
+                       objDirToString(requestData.objEntry).c_str(), result, provider::NodeTree.APR_PROFILES_CFG_USE_CHECKSUM.c_str());
   }
   return result;
 }
@@ -460,9 +462,9 @@ AxisProfileResult CanopenDeviceParamDrive::writeChecksumIdnListToDevice(const st
   if (aprStatusFailed(res))
   {
     APR_TRACE_WARNING("%s, checksum IDN list set error", m_profileBasicInfo.m_profileTrace.createTraceMsg(res));
-    Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_WRITE_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(),
-                       __FILE__, __FUNCTION__, __LINE__, "Checksum IDN list set, CoE IDN: %s, error: 0x%X",
-                       objDirToString(requestDataWrite.objEntry).c_str(), res);
+    Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_WRITE_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(), __FILE__, __FUNCTION__, __LINE__,
+                       "Checksum IDN list set, CoE IDN: %s, error: 0x%X, please deactivate checksum with datalayer node:%s",
+                       objDirToString(requestDataWrite.objEntry).c_str(), res, provider::NodeTree.APR_PROFILES_CFG_USE_CHECKSUM.c_str());
   }
   return res;
 }
@@ -479,9 +481,9 @@ AxisProfileResult CanopenDeviceParamDrive::readChecksumIdnListFromDevice(std::ve
   if (aprStatusFailed(result))
   {
     APR_TRACE_WARNING("%s, checksum IDN list read error", m_profileBasicInfo.m_profileTrace.createTraceMsg(result));
-    Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_READ_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(),
-                       __FILE__, __FUNCTION__, __LINE__, "Checksum parameters list read, CoE IDN: %s, error: 0x%X",
-                       objDirToString(requestData.objEntry).c_str(), result);
+    Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_READ_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(), __FILE__, __FUNCTION__, __LINE__,
+                       "Checksum parameters list read, CoE IDN: %s, error: 0x%X, please deactivate checksum with datalayer node:%s",
+                       objDirToString(requestData.objEntry).c_str(), result, provider::NodeTree.APR_PROFILES_CFG_USE_CHECKSUM.c_str());
     return result;
   }
 

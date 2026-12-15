@@ -129,6 +129,9 @@ namespace comm::axisprofile
     /// @return Return value indicating success or error.
     void loadInitMethod();
 
+    /// @brief Process of input telegram.
+    void inputTelegramProcess();
+
   private: // methods
 
     /// @brief This method register all jobs of axisprofile
@@ -156,6 +159,7 @@ namespace comm::axisprofile
     MutexHelper m_mutexHelper {};                                    ///< mutex helper for easy use of mutex
 
     AcknowledgeTelegram m_telegramAT;    ///< Container for the Acknowledge Telegram (AT)
+    AcknowledgeTelegram m_telegramATOld; ///< Container for the Acknowledge Telegram (AT) of last cycle
     MasterDataTelegram m_telegramMDT;    ///< Container for the Master Data Telegram (MDT)
     bool m_profileActivated{true};       ///< This property holds whether the profile is activated.
   }; 

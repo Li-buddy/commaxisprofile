@@ -228,6 +228,7 @@ comm::axisprofile::AxisProfileResult NodeProfilesConfig::extractFlatbufferData(c
   {
     profileConfigData.m_checksumEnable = variantData->checksumEnabled();
   }
+    
   return AxisProfileResult::STS_OK;
 }
 

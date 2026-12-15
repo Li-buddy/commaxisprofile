@@ -18,6 +18,7 @@
 #include "helper/device_id_helper.h"
 #include "profiles/sercos/cmd_jobs/sercos_job_device_param.h"
 #include "profiles/sercos/sercos_boot_params.h"
+#include "provider/provider_helper.h"
 #include "sercos_device_param_drive.h"
 
 // ---------------------------------------------------------------------------
@@ -707,7 +708,8 @@ AxisProfileResult SercosDeviceParamDrive::readChecksumValueFromDevice(std::uint3
   {
     APR_TRACE_WARNING("device address: %u, get checksum error: 0x%X", m_profileBasicInfo.m_deviceAddress, result);
     Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_READ_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(),
-                        __FILE__, __FUNCTION__, __LINE__, "Checksum, SoE DIN: %s, error: 0x%X", idnToString(requestData.idn).c_str(), result);
+                       __FILE__, __FUNCTION__, __LINE__, "SoE DIN: %s, error: 0x%X, please deactivate checksum with datalayer node:%s",
+                       idnToString(requestData.idn).c_str(), result, provider::NodeTree.APR_PROFILES_CFG_USE_CHECKSUM.c_str());
   }
   return result;
 }
@@ -724,8 +726,8 @@ AxisProfileResult SercosDeviceParamDrive::readChecksumIdnListFromDevice(std::vec
   {
     APR_TRACE_WARNING("device address: %u, checksum parameters list read error: 0x%X", m_profileBasicInfo.m_deviceAddress, result);
     Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_READ_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(),
-                       __FILE__, __FUNCTION__, __LINE__, "Checksum parameters list read, SoE IDN: %s, error: 0x%X",
-                       idnToString(requestData.idn).c_str(), result);
+                       __FILE__, __FUNCTION__, __LINE__, "Checksum parameters list read, SoE IDN: %s, error: 0x%X, please deactivate checksum with datalayer node:%s",
+                       idnToString(requestData.idn).c_str(), result, provider::NodeTree.APR_PROFILES_CFG_USE_CHECKSUM.c_str());
     return result;
   }
 
@@ -760,8 +762,8 @@ AxisProfileResult SercosDeviceParamDrive::writeChecksumIdnListToDevice(const std
   if (aprStatusFailed(res))
   {
     Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_WRITE_PARAM_FAILED, m_profileBasicInfo.m_profileName.c_str(),
-                       __FILE__, __FUNCTION__, __LINE__, "Checksum parameters list set, SoE IDN: %s, error: 0x%X",
-                       idnToString(idn).c_str(), res);
+                       __FILE__, __FUNCTION__, __LINE__, "Checksum parameters list set, SoE IDN: %s, error: 0x%X, please deactivate checksum with datalayer node:%s",
+                       idnToString(idn).c_str(), res, provider::NodeTree.APR_PROFILES_CFG_USE_CHECKSUM.c_str());
   }
   return res;
 }

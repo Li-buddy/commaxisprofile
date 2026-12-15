@@ -202,6 +202,14 @@ namespace comm::axisprofile
     NOTINDICATES                        ///< drive not supports for current fieldbus protocol
   };
 
+  /// @brief The scaling data category, which is used to identify the scaling data type
+  enum class ScalingDataCategory: std::uint16_t
+  {
+    SCALINGDATA_POSITION,         ///< position scaling data
+    SCALINGDATA_VELOCITY,         ///< velocity scaling data
+    SCALINGDATA_TORQUE            ///< torque scaling data
+  };
+
   // ---------------------------------------------------------------------------
   // Declaration of field bus protocol specific types
   // ---------------------------------------------------------------------------
@@ -540,6 +548,9 @@ namespace comm::axisprofile
     ByteBitStruct m_ioInReference {0};                        ///< io reference state
     SingleBitStruct m_bitStatusHomed {0};                     ///< bit status of homed
 
+    // should ways the last one
+    bool m_isValid {false};                                   ///< indicates if the acknowledge telegram is valid, i.e., one frame lost
+
     /// @brief Reset all feedback data, called in booting.
     void reset()
     {
@@ -559,6 +570,8 @@ namespace comm::axisprofile
       m_signalStatusword = {0};
       m_ioInReference.m_byte = 0;
       m_bitStatusHomed = {0};
+
+      m_isValid = false;
     }
   }AcknowledgeTelegram;
 
