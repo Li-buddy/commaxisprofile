@@ -91,6 +91,10 @@ private: // Methods
   //! @return   S_OK, if test was successful 
   HRESULT testGetDeviceType();
 
+  /// @brief Check force, percentage and motor torque conversion on a linear axis.
+  /// @return S_OK, when tests were successful.
+  HRESULT testLinearTorqueScaling();
+
   //! @brief    Test of method to get the device type.
   //! @param[in] testingScaling       pointer to the scaling object
   //! @param[in] testCase             test data

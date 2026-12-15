@@ -1,12 +1,17 @@
 #include "helper/result_helper.h"
 #include "profiles/canopen/drive/canopen_scaling_strategy_drive.h"
+#include "profiles/scaling/unit_defs.h"
+#include "profiles/sercos/drive/sercos_scaling_strategy_drive.h"
+#include "profiles/sercos/sercos_defs.h"
 #include "test_scaling.h"
 #include "profiles/data_sharing/sharing_handler.h"
 #include <limits>
 
 // Mockups
+#include "mockup/external_bundles/ethercat_master/mock_ethercat_master_nodes.h"
 #include "mockup/external_bundles/mock_datalayer_client.h"
 #include "mockup/mock_fieldbus_adapter_coe.h"
+#include "mockup/mock_fieldbus_adapter_soe.h"
 #include "mockup/mock_profile_trace.h"
 #include "mockup/mock_axisprofile_mapping_handler.h"
 
@@ -56,6 +61,7 @@ HRESULT TestScaling::doTest()
 
   hResult |= testcheckScalingUniform();
   hResult |= testGetDeviceType();
+  hResult |= testLinearTorqueScaling();
   hResult |= testModuloMethods();
   hResult |= testOutOfRangeHandling();
 
@@ -253,6 +259,125 @@ HRESULT TestScaling::executeGetDeviceType(comm::axisprofile::Scaling* testingSca
   }  
 
   return hResult;
+}
+
+HRESULT TestScaling::testLinearTorqueScaling()
+{
+  struct TestCase
+  {
+    std::uint16_t m_scalingType;               ///< S-0-0086 or 0x2906:01, bit 6 selects the load reference
+    std::uint16_t m_factor;                    ///< Torque/force scaling factor, exponent -2
+    AxisProfileDeviceScalingType m_expType;    ///< Expected torque/force data type
+    double m_expFeedback;                      ///< Scaled feedback for 100 counts
+    std::int16_t m_expCommand;                 ///< Raw command for -5 N or -5 Nm
+    const wchar_t* m_testName;
+  };
+
+  // A 1 Nm motor, 2:1 gear and 10 mm pitch give a rated load force of 400 * PI N.
+  // Percentage uses 0.1% per count. Feedback of 100 counts is 10% of rated force,
+  // and a -5 N command truncates to -3 counts.
+  constexpr TestCase testCases[] =
+  {
+    {0x0041, 10, AxisProfileDeviceScalingType::LINEAR,      10.0,      -50, L"Load force in N"},
+    {0x0001, 10, AxisProfileDeviceScalingType::LINEAR,      10.0,      -50, L"Motor shaft force in N"},
+    {0x0040,  1, AxisProfileDeviceScalingType::PERCENTAGE,  40.0 * PI,  -3, L"Load percentage"},
+    {0x0000,  1, AxisProfileDeviceScalingType::PERCENTAGE,  40.0 * PI,  -3, L"Motor shaft percentage"},
+    {0x0002,  1, AxisProfileDeviceScalingType::ROTATIONAL,   1.0,     -500, L"Motor shaft torque in Nm"}
+  };
+
+  const auto checkCases = [&](ScalingStrategy& scaling, const auto& writeScaling) -> HRESULT
+  {
+    test::MockAxisProfileTrace trace{};
+    test::MockAxisProfileMappingHandler mapping{};
+    auto& assign = mapping.getProfileAssignedInfo();
+    assign.m_input.m_position = true;
+    assign.m_input.m_velocity = true;
+    assign.m_input.m_torqueForce = true;
+    assign.m_output.m_torqueForce = true;
+    mapping.setReturnValue(assign);
+
+    AxisProfileSharingHandler sharingHandler(&trace);
+    sharingHandler.registSharingITF(SharingInterfaceType::ITF_TYPE_SCALING, &scaling);
+    sharingHandler.registSharingITF(SharingInterfaceType::ITF_TYPE_MAPHANDLER, &mapping);
+    scaling.loadBootingTasks();
+
+    for (const auto& testCase : testCases)
+    {
+      log(L"\n\t%ls", testCase.m_testName);
+      const HRESULT writeResult = writeScaling(testCase.m_scalingType, testCase.m_factor);
+      RETURN_TEST_FAILED(writeResult, L"Setting torque scaling failed.");
+      const auto result = scaling.calcScalingLSBWeights();
+      RETURN_TEST_RESULT(result, testCase.m_testName, AxisProfileResult::STS_OK);
+      RETURN_TEST_RESULT(scaling.getDeviceScalingType(AxisProfileDeviceValueType::POSITION),
+                         L"Expected a linear axis.", AxisProfileDeviceScalingType::LINEAR);
+      RETURN_TEST_RESULT(scaling.getDeviceScalingType(AxisProfileDeviceValueType::TORQUE_FORCE),
+                         L"Unexpected torque/force data type.", testCase.m_expType);
+      const double feedback = scaling.convertTorqueRawToScaled(100);
+      LOG_TEST_RESULT_FLT(feedback, L"Incorrect torque/force feedback.", testCase.m_expFeedback, 1e-9);
+      const auto command = scaling.convertTorqueScaledToRaw(-5.0);
+      RETURN_TEST_RESULT(command, L"Incorrect torque/force command.", testCase.m_expCommand);
+    }
+
+    // Load-referenced torque is invalid on a linear axis.
+    const HRESULT writeResult = writeScaling(0x0042, 1);
+    RETURN_TEST_FAILED(writeResult, L"Setting load torque failed.");
+    const auto result = scaling.calcScalingLSBWeights();
+    RETURN_TEST_RESULT(result, L"Load torque must be rejected.", AxisProfileResult::ERR_INVALID_ARGUMENT);
+    return S_OK;
+  };
+
+  log(L"\n<b>Linear axis torque scaling via SoE.</b>");
+  test::MockEthercatMasterParamRequestNodeSoE soeNode{};
+  test::MockDatalayerClient soeClient{};
+  soeClient.m_testNode = &soeNode;
+  test::MockFieldbusAdapterSoE soeAdapter{};
+  soeAdapter.setDatalayer(&soeClient);
+  ProfileBasicInfo soeInfo{};
+  soeInfo.m_fieldbusAdapter = &soeAdapter;
+  sercos::ScalingStrategySoEDrive soeScaling{soeInfo};
+  auto& soe = soeNode.m_fbsHelper;
+  constexpr std::uint16_t linearLoad = 0x0041;
+  HRESULT hResult = soe.writeParam(sercos::S_0_0076_SCALING_POS_TYPE, linearLoad);
+  hResult |= soe.writeParam(sercos::S_0_0044_SCALING_VEL_TYPE, linearLoad);
+  hResult |= soe.writeParam(sercos::S_0_0160_SCALING_ACC_TYPE, linearLoad);
+  hResult |= soe.writeParam(sercos::S_0_0078_SCALING_POS_EXPONENT, std::int16_t{-6});
+  hResult |= soe.writeParam(sercos::S_0_0094_SCALING_TORQUE_EXPONENT, std::int16_t{-2});
+  hResult |= soe.writeParam(sercos::S_0_0533_NOMINAL_TORQUE, std::uint32_t{1000});
+  hResult |= soe.writeParam(sercos::S_0_0121_GEAR_INPUT_REVOLUTION, std::uint32_t{2});
+  hResult |= soe.writeParam(sercos::S_0_0122_GEAR_OUTPUT_REVOLUTION, std::uint32_t{1});
+  hResult |= soe.writeParam(sercos::S_0_0123_FEED_CONSTANT, std::uint32_t{10000});
+  RETURN_TEST_FAILED(hResult, L"Setting linear SoE scaling failed.");
+  const HRESULT soeResult = checkCases(soeScaling, [&](std::uint16_t type, std::uint16_t factor)
+  {
+    HRESULT result = soe.writeParam(sercos::S_0_0086_SCALING_TORQUE_TYPE, type);
+    result |= soe.writeParam(sercos::S_0_0093_SCALING_TORQUE_FACTOR, factor);
+    return result;
+  });
+
+  log(L"\n<b>Linear axis torque scaling via CoE.</b>");
+  test::MockEthercatMasterSDORequestNodeCoE coeNode{};
+  test::MockDatalayerClient coeClient{};
+  coeClient.m_testNode = &coeNode;
+  test::MockFieldbusAdapterCoE coeAdapter{};
+  coeAdapter.setDatalayer(&coeClient);
+  ProfileBasicInfo coeInfo{};
+  coeInfo.m_fieldbusAdapter = &coeAdapter;
+  canopen::ScalingStrategyCoEDrive coeScaling{coeInfo};
+  auto& coe = coeNode.m_fbsHelper;
+  // The default CoE units are linear with a position resolution of 1 micrometre.
+  hResult = coe.writeParam(0x2906, 3, std::uint16_t{0xFFFE}); // Exponent -2
+  hResult |= coe.writeParam(0x6076, 0, std::uint32_t{1000});
+  hResult |= coe.writeParam(0x6091, 1, std::uint32_t{2});
+  hResult |= coe.writeParam(0x6091, 2, std::uint32_t{1});
+  hResult |= coe.writeParam(0x6092, 1, std::uint32_t{10000});
+  RETURN_TEST_FAILED(hResult, L"Setting linear CoE scaling failed.");
+  const HRESULT coeResult = checkCases(coeScaling, [&](std::uint16_t type, std::uint16_t factor)
+  {
+    HRESULT result = coe.writeParam(0x2906, 1, type);
+    result |= coe.writeParam(0x2906, 2, factor);
+    return result;
+  });
+  return soeResult | coeResult;
 }
 
 HRESULT TestScaling::testModuloMethods() const
