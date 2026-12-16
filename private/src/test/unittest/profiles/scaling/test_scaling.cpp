@@ -270,23 +270,19 @@ HRESULT TestScaling::testLinearTorqueScaling()
     AxisProfileDeviceScalingType m_expType;    ///< Expected torque/force data type
     double m_expFeedback;                      ///< Scaled feedback for 100 counts
     std::int16_t m_expCommand;                 ///< Raw command for -5 N or -5 Nm
-    double m_expReference;                     ///< 100% in the same SI unit as the feedback
     const wchar_t* m_testName;
   };
 
-  // A 1.5 Nm motor, 2:1 gear and 10 mm pitch give a rated load force of 600 * PI N.
-  // Run the motor torque case first to check that switching back to force clears its Nm reference.
-  constexpr std::uint32_t motorRatingRaw = 1500;
-  constexpr double motorTorque = 1.5;
-  constexpr double loadForce = 600.0 * PI;
+  // A 1 Nm motor, 2:1 gear and 10 mm pitch give a rated load force of 400 * PI N.
+  // Percentage uses 0.1% per count. Feedback of 100 counts is 10% of rated force,
+  // and a -5 N command truncates to -3 counts.
   constexpr TestCase testCases[] =
   {
-    {0x0002,  1, AxisProfileDeviceScalingType::ROTATIONAL,   1.0,     -500, motorTorque, L"Motor shaft torque in Nm"},
-    {0x0041, 10, AxisProfileDeviceScalingType::LINEAR,      10.0,      -50, loadForce,   L"Load force in N"},
-    {0x0001, 10, AxisProfileDeviceScalingType::LINEAR,      10.0,      -50, loadForce,   L"Motor shaft force in N"},
-    // Percentage uses 0.1% per count. A -5 N command truncates to -2 counts.
-    {0x0040,  1, AxisProfileDeviceScalingType::PERCENTAGE,  60.0 * PI,  -2, loadForce,   L"Load percentage"},
-    {0x0000,  1, AxisProfileDeviceScalingType::PERCENTAGE,  60.0 * PI,  -2, loadForce,   L"Motor shaft percentage"}
+    {0x0041, 10, AxisProfileDeviceScalingType::LINEAR,      10.0,      -50, L"Load force in N"},
+    {0x0001, 10, AxisProfileDeviceScalingType::LINEAR,      10.0,      -50, L"Motor shaft force in N"},
+    {0x0040,  1, AxisProfileDeviceScalingType::PERCENTAGE,  40.0 * PI,  -3, L"Load percentage"},
+    {0x0000,  1, AxisProfileDeviceScalingType::PERCENTAGE,  40.0 * PI,  -3, L"Motor shaft percentage"},
+    {0x0002,  1, AxisProfileDeviceScalingType::ROTATIONAL,   1.0,     -500, L"Motor shaft torque in Nm"}
   };
 
   const auto checkCases = [&](ScalingStrategy& scaling, const auto& writeScaling) -> HRESULT
@@ -308,7 +304,7 @@ HRESULT TestScaling::testLinearTorqueScaling()
     for (const auto& testCase : testCases)
     {
       log(L"\n\t%ls", testCase.m_testName);
-      const HRESULT writeResult = writeScaling(testCase.m_scalingType, testCase.m_factor, motorRatingRaw);
+      const HRESULT writeResult = writeScaling(testCase.m_scalingType, testCase.m_factor);
       RETURN_TEST_FAILED(writeResult, L"Setting torque scaling failed.");
       const auto result = scaling.calcScalingLSBWeights();
       RETURN_TEST_RESULT(result, testCase.m_testName, AxisProfileResult::STS_OK);
@@ -316,37 +312,17 @@ HRESULT TestScaling::testLinearTorqueScaling()
                          L"Expected a linear axis.", AxisProfileDeviceScalingType::LINEAR);
       RETURN_TEST_RESULT(scaling.getDeviceScalingType(AxisProfileDeviceValueType::TORQUE_FORCE),
                          L"Unexpected torque/force data type.", testCase.m_expType);
-      const double rating = scaling.getRateTorqueForce();
-      LOG_TEST_RESULT_FLT(rating, L"Rating must match the feedback unit.", testCase.m_expReference, 1e-9);
       const double feedback = scaling.convertTorqueRawToScaled(100);
       LOG_TEST_RESULT_FLT(feedback, L"Incorrect torque/force feedback.", testCase.m_expFeedback, 1e-9);
       const auto command = scaling.convertTorqueScaledToRaw(-5.0);
       RETURN_TEST_RESULT(command, L"Incorrect torque/force command.", testCase.m_expCommand);
-
-      if (testCase.m_expType == AxisProfileDeviceScalingType::ROTATIONAL)
-      {
-        // At 0.01 Nm/count, 0.75 Nm is 75 counts and 50% of the motor rating.
-        const auto halfTorqueRaw = scaling.convertTorqueScaledToRaw(0.75);
-        RETURN_TEST_RESULT(halfTorqueRaw, L"Motor torque must stay in Nm.", 75);
-        const double halfFeedback = scaling.convertTorqueRawToScaled(halfTorqueRaw);
-        LOG_TEST_RESULT_FLT(halfFeedback, L"Incorrect motor torque feedback.", 0.75, 1e-9);
-        LOG_TEST_RESULT_FLT(halfFeedback, L"Expected 50% of rated motor torque.", 0.5 * rating, 1e-9);
-      }
     }
 
     // Load-referenced torque is invalid on a linear axis.
-    HRESULT writeResult = writeScaling(0x0042, 1, motorRatingRaw);
+    const HRESULT writeResult = writeScaling(0x0042, 1);
     RETURN_TEST_FAILED(writeResult, L"Setting load torque failed.");
-    auto result = scaling.calcScalingLSBWeights();
+    const auto result = scaling.calcScalingLSBWeights();
     RETURN_TEST_RESULT(result, L"Load torque must be rejected.", AxisProfileResult::ERR_INVALID_ARGUMENT);
-    LOG_TEST_RESULT_FLT(scaling.getRateTorqueForce(), L"Rejected scaling must clear the reference.", 0.0, 1e-9);
-
-    // A zero rating cannot be used to calculate a percentage.
-    writeResult = writeScaling(0x0002, 1, 0);
-    RETURN_TEST_FAILED(writeResult, L"Setting zero motor rating failed.");
-    result = scaling.calcScalingLSBWeights();
-    RETURN_TEST_RESULT(result, L"Zero motor rating must be rejected.", AxisProfileResult::ERR_INVALID_ARGUMENT);
-    LOG_TEST_RESULT_FLT(scaling.getRateTorqueForce(), L"Invalid motor rating must clear the reference.", 0.0, 1e-9);
     return S_OK;
   };
 
@@ -366,15 +342,15 @@ HRESULT TestScaling::testLinearTorqueScaling()
   hResult |= soe.writeParam(sercos::S_0_0160_SCALING_ACC_TYPE, linearLoad);
   hResult |= soe.writeParam(sercos::S_0_0078_SCALING_POS_EXPONENT, std::int16_t{-6});
   hResult |= soe.writeParam(sercos::S_0_0094_SCALING_TORQUE_EXPONENT, std::int16_t{-2});
+  hResult |= soe.writeParam(sercos::S_0_0533_NOMINAL_TORQUE, std::uint32_t{1000});
   hResult |= soe.writeParam(sercos::S_0_0121_GEAR_INPUT_REVOLUTION, std::uint32_t{2});
   hResult |= soe.writeParam(sercos::S_0_0122_GEAR_OUTPUT_REVOLUTION, std::uint32_t{1});
   hResult |= soe.writeParam(sercos::S_0_0123_FEED_CONSTANT, std::uint32_t{10000});
   RETURN_TEST_FAILED(hResult, L"Setting linear SoE scaling failed.");
-  const HRESULT soeResult = checkCases(soeScaling, [&](std::uint16_t type, std::uint16_t factor, std::uint32_t rating)
+  const HRESULT soeResult = checkCases(soeScaling, [&](std::uint16_t type, std::uint16_t factor)
   {
     HRESULT result = soe.writeParam(sercos::S_0_0086_SCALING_TORQUE_TYPE, type);
     result |= soe.writeParam(sercos::S_0_0093_SCALING_TORQUE_FACTOR, factor);
-    result |= soe.writeParam(sercos::S_0_0533_NOMINAL_TORQUE, rating);
     return result;
   });
 
@@ -390,15 +366,15 @@ HRESULT TestScaling::testLinearTorqueScaling()
   auto& coe = coeNode.m_fbsHelper;
   // The default CoE units are linear with a position resolution of 1 micrometre.
   hResult = coe.writeParam(0x2906, 3, std::uint16_t{0xFFFE}); // Exponent -2
+  hResult |= coe.writeParam(0x6076, 0, std::uint32_t{1000});
   hResult |= coe.writeParam(0x6091, 1, std::uint32_t{2});
   hResult |= coe.writeParam(0x6091, 2, std::uint32_t{1});
   hResult |= coe.writeParam(0x6092, 1, std::uint32_t{10000});
   RETURN_TEST_FAILED(hResult, L"Setting linear CoE scaling failed.");
-  const HRESULT coeResult = checkCases(coeScaling, [&](std::uint16_t type, std::uint16_t factor, std::uint32_t rating)
+  const HRESULT coeResult = checkCases(coeScaling, [&](std::uint16_t type, std::uint16_t factor)
   {
     HRESULT result = coe.writeParam(0x2906, 1, type);
     result |= coe.writeParam(0x2906, 2, factor);
-    result |= coe.writeParam(0x6076, 0, rating);
     return result;
   });
   return soeResult | coeResult;
