@@ -99,10 +99,3 @@ extern "C" ::comm::axisprofile::AxisProfileResult AXISPROFILE_getRateTorqueForce
 /// @param[out] homed                 True indicates that the axis has homed, false indicates that the axis has not homed.
 /// @return                           Status of the function call: STS_OK or an error code
 extern "C" ::comm::axisprofile::AxisProfileResult AXISPROFILE_checkAxisHomed(void* handle, bool& homed);
-
-/// @brief Get the 100% reference for the scaled torque/force feedback.
-/// @param[in]  handle                Handle of the interface.
-/// @param[out] reference             Rated motor torque or load torque/force in SI units.
-/// @param[out] dynErrTxt             Dynamic error text on failure.
-/// @return Status of the function call.
-extern "C" ::comm::axisprofile::AxisProfileResult AXISPROFILE_getTorqueForcePercentageReference(void* handle, double& reference, std::string& dynErrTxt);

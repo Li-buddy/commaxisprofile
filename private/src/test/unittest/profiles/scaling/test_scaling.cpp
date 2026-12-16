@@ -316,9 +316,8 @@ HRESULT TestScaling::testLinearTorqueScaling()
                          L"Expected a linear axis.", AxisProfileDeviceScalingType::LINEAR);
       RETURN_TEST_RESULT(scaling.getDeviceScalingType(AxisProfileDeviceValueType::TORQUE_FORCE),
                          L"Unexpected torque/force data type.", testCase.m_expType);
-      LOG_TEST_RESULT_FLT(scaling.getRateTorqueForce(), L"Rated load force must stay in N.", loadForce, 1e-9);
-      const double reference = scaling.getTorqueForcePercentageReference();
-      LOG_TEST_RESULT_FLT(reference, L"Incorrect 100% reference.", testCase.m_expReference, 1e-9);
+      const double rating = scaling.getRateTorqueForce();
+      LOG_TEST_RESULT_FLT(rating, L"Rating must match the feedback unit.", testCase.m_expReference, 1e-9);
       const double feedback = scaling.convertTorqueRawToScaled(100);
       LOG_TEST_RESULT_FLT(feedback, L"Incorrect torque/force feedback.", testCase.m_expFeedback, 1e-9);
       const auto command = scaling.convertTorqueScaledToRaw(-5.0);
@@ -331,7 +330,7 @@ HRESULT TestScaling::testLinearTorqueScaling()
         RETURN_TEST_RESULT(halfTorqueRaw, L"Motor torque must stay in Nm.", 75);
         const double halfFeedback = scaling.convertTorqueRawToScaled(halfTorqueRaw);
         LOG_TEST_RESULT_FLT(halfFeedback, L"Incorrect motor torque feedback.", 0.75, 1e-9);
-        LOG_TEST_RESULT_FLT(halfFeedback, L"Expected 50% of rated motor torque.", 0.5 * reference, 1e-9);
+        LOG_TEST_RESULT_FLT(halfFeedback, L"Expected 50% of rated motor torque.", 0.5 * rating, 1e-9);
       }
     }
 
@@ -340,14 +339,14 @@ HRESULT TestScaling::testLinearTorqueScaling()
     RETURN_TEST_FAILED(writeResult, L"Setting load torque failed.");
     auto result = scaling.calcScalingLSBWeights();
     RETURN_TEST_RESULT(result, L"Load torque must be rejected.", AxisProfileResult::ERR_INVALID_ARGUMENT);
-    LOG_TEST_RESULT_FLT(scaling.getTorqueForcePercentageReference(), L"Rejected scaling must clear the reference.", 0.0, 1e-9);
+    LOG_TEST_RESULT_FLT(scaling.getRateTorqueForce(), L"Rejected scaling must clear the reference.", 0.0, 1e-9);
 
     // A zero rating cannot be used to calculate a percentage.
     writeResult = writeScaling(0x0002, 1, 0);
     RETURN_TEST_FAILED(writeResult, L"Setting zero motor rating failed.");
     result = scaling.calcScalingLSBWeights();
     RETURN_TEST_RESULT(result, L"Zero motor rating must be rejected.", AxisProfileResult::ERR_INVALID_ARGUMENT);
-    LOG_TEST_RESULT_FLT(scaling.getTorqueForcePercentageReference(), L"Invalid motor rating must clear the reference.", 0.0, 1e-9);
+    LOG_TEST_RESULT_FLT(scaling.getRateTorqueForce(), L"Invalid motor rating must clear the reference.", 0.0, 1e-9);
     return S_OK;
   };
 

@@ -89,7 +89,6 @@ namespace test
     };
     void initModuloPosCmp(std::int32_t /*rawActPos*/) override {};
     double getRateTorqueForce() const override {return m_rateTorqueForce;};
-    double getTorqueForcePercentageReference() const override {return m_torqueForcePercentageReference;}
     void setSharingHandler(comm::axisprofile::IAxisProfileSharingHandler* handler) override
     {
       m_pSharingHandler = handler;
@@ -112,7 +111,6 @@ namespace test
     double m_cycleTime {1.0};                                                                             ///< default cycle time
     double m_moduleValue {0.0};                                                                           //!< modulo value
     double m_rateTorqueForce {1.0};                                                                       //!< rate torque/force
-    double m_torqueForcePercentageReference {1.0};                                                      //!< 100% reference in SI units
     comm::axisprofile::VelScalingType m_velocityType{comm::axisprofile::VelScalingType::UNDEFINED};       //!< scaling type of velocity
     comm::axisprofile::PosScalingType m_positionType{comm::axisprofile::PosScalingType::UNDEFINED};       //!< scaling type of position
     comm::axisprofile::AccScalingType m_accelerationType{comm::axisprofile::AccScalingType::UNDEFINED};   //!< scaling type of acceleration      

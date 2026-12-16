@@ -405,11 +405,6 @@ double Scaling::getRateTorqueForce() const
   return m_rateTorqueForce;
 }
 
-double Scaling::getTorqueForcePercentageReference() const
-{
-  return m_torqueForcePercentageReference;
-}
-
 void Scaling::setSharingHandler(IAxisProfileSharingHandler* handler)
 {
   m_sharingHandler = handler;

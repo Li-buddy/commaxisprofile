@@ -104,10 +104,3 @@ extern "C" AxisProfileResult AXISPROFILE_checkAxisHomed(void* handle, bool& home
   RETURN_HANDLE_INVALIDE(deviceParamInterface, AxisProfileResult::ERR_EXEC_NULL, "check axis homed");
   return deviceParamInterface->checkAxisHomed(homed);
 }
-
-extern "C" AxisProfileResult AXISPROFILE_getTorqueForcePercentageReference(void* handle, double& reference, std::string& dynErrTxt)
-{
-  IAxisProfileDeviceParam* deviceParamInterface = static_cast<IAxisProfileDeviceParam*>(handle);
-  RETURN_HANDLE_INVALIDE(deviceParamInterface, AxisProfileResult::ERR_EXEC_NULL, "get torque/force percentage reference");
-  return deviceParamInterface->getTorqueForcePercentageReference(reference, dynErrTxt);
-}

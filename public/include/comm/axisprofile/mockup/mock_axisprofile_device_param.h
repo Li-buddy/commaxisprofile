@@ -93,14 +93,7 @@ namespace comm::axisprofile
     /// @brief This method can be used by tests to change the behavior of the supported functionality.
     /// @param[out] data  configuration data.
     void setFuncSupportResult(bool supported) { m_funcSupported = supported; }
-    void setRateTorqueForce(double torqueForce)
-    {
-      m_rateTorqueForce = torqueForce;
-      m_torqueForcePercentageReference = torqueForce;
-    }
-
-    /// @brief Override the 100% reference for a linear axis with motor shaft torque.
-    void setTorqueForcePercentageReference(double reference) { m_torqueForcePercentageReference = reference; }
+    void setRateTorqueForce(double torqueForce) { m_rateTorqueForce = torqueForce; }
 
   public: // types
 
@@ -126,7 +119,6 @@ namespace comm::axisprofile
     bool m_funcSupported {false};                                                         ///< Functionality is supported or not.
     bool m_standStill {true};                                                             ///< Axis is standstill or not.
     double m_rateTorqueForce {1.0};                                                       ///< Rate torque/force of the load in IS unit
-    double m_torqueForcePercentageReference {1.0};                                      ///< 100% reference in SI units
   };
 
   class AxisProfileBootingConfigMockHandle : public AxisProfileDeviceParamMockHandle {};
@@ -193,11 +185,4 @@ namespace comm::axisprofile
   /// @param[out] homed                 True indicates that the axis has homed, false indicates that the axis has not homed.
   /// @return                           Status of the function call: STS_OK or an error code
   extern "C" AxisProfileResult AXISPROFILE_checkAxisHomedMock(void* handle, bool& homed);
-
-  /// @brief Mockup of getting the 100% reference for the scaled torque/force feedback.
-  /// @param[in]  handle                Handle of the interface.
-  /// @param[out] reference             Rated motor torque or load torque/force in SI units.
-  /// @param[out] dynErrTxt             Dynamic error text on failure.
-  /// @return Status of the function call.
-  extern "C" AxisProfileResult AXISPROFILE_getTorqueForcePercentageReferenceMock(void* handle, double& reference, std::string& dynErrTxt);
 }

@@ -178,20 +178,6 @@ HRESULT TestProfileDeviceParam::testCInterface() const
   LOG_TEST_RESULT(result, L"\nUnexpected return value", AxisProfileResult::STS_OK);
   LOG_TEST_RESULT_FLT(rateToruqeForce, L"Got an unexpected result", scalingMock.m_rateTorqueForce, SCALING_EPS);
 
-  log(L"\nCheck motor torque percentage reference independently of rated load force...");
-  double reference {};
-  scalingMock.m_torqueForcePercentageReference = 1.5;
-  result = deviceParamItf->getTorqueForcePercentageReference(deviceParamItf->handle, reference, errTxt);
-  LOG_TEST_RESULT(result, L"Missing motor torque reference.", AxisProfileResult::STS_OK);
-  LOG_TEST_RESULT_FLT(reference, L"Expected the motor rating in Nm.", 1.5, SCALING_EPS);
-
-  result = deviceParamItf->getTorqueForcePercentageReference(nullptr, reference, errTxt);
-  LOG_TEST_RESULT(result, L"Expected invalid handle.", AxisProfileResult::ERR_EXEC_NULL);
-
-  scalingMock.m_torqueForcePercentageReference = 0.0;
-  result = deviceParamItf->getTorqueForcePercentageReference(deviceParamItf->handle, reference, errTxt);
-  LOG_TEST_RESULT(result, L"Zero cannot be used as a percentage reference.", AxisProfileResult::ERR_NOT_SUPPORTED);
-
   log(L"\nCall AXISPROFILE_checkAxisHomed() with nullptr handle...");
   bool homed {};
   result = deviceParamItf->checkAxisHomed(nullptr, homed);
@@ -338,9 +324,6 @@ HRESULT TestProfileDeviceParam::testMiscellaneous() const
   log(L"\n ErrorCase1: invalid sharing handler...");
   auto aprRes = testClassSoe.getRateTorqueForce(resRateTorqueForce, errTxt);
   LOG_TEST_RESULT(aprRes, L"\nUnexpected return value", AxisProfileResult::ERR_EXEC_NULL);
-
-  aprRes = testClassSoe.getTorqueForcePercentageReference(resRateTorqueForce, errTxt);
-  LOG_TEST_RESULT(aprRes, L"Missing sharing handler.", AxisProfileResult::ERR_EXEC_NULL);
 
   return S_OK;
 }

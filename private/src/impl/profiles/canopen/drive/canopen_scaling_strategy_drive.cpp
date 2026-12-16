@@ -298,7 +298,8 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
   }
   else
   {
-    // this case means, no torque related PDO was configured
+    // Keep the default rating when no torque PDO is configured.
+    m_rateTorqueForce = 1.0;
     // the torque mode related function are limited
     // but ok to switch to running(considering open loop velocity mode)
     APR_TRACE_MESSAGE("%s; NOTE: Due to the torque cyclic data not mapped in profile, torque mode function are limited", m_profileBasicInfo.m_profileTrace.createTraceMsg());
@@ -352,7 +353,15 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
 
   // 0x6076:00 provides the motor rating in thousandths of the SI unit.
   const double motorRatedTorque = m_unitTorque.m_motorRatedTorqueRaw * DECIM_PL3;
-  const double axisRateTorque = motorRatedTorque * m_unitTorque.m_inputRevolution / m_unitTorque.m_outputRevolution;
+  const bool torqueAtMotorShaft = (m_unitTorque.m_torqueScalingType & CANOPEN_TORQUE_TYPE_LOAD_REFERENCE) == 0;
+  if (isLinearAxisWithMotorTorque(torqueAtMotorShaft))
+  {
+    // The cyclic command, feedback and rated torque all refer to the motor shaft in Nm.
+    m_rateTorqueForce = motorRatedTorque;
+    return AxisProfileResult::STS_OK;
+  }
+
+  double ratedLoad = motorRatedTorque * m_unitTorque.m_inputRevolution / m_unitTorque.m_outputRevolution;
   if (posScalingType == AxisProfileDeviceScalingType::LINEAR)
   {
     double pitch {1.0};
@@ -360,18 +369,8 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
     UnitHelper::convertToSI(UnitObjType::LINEAR, UnitValueType::POSITION, (std::pow(10U, posExponent)), Unit::METER, pitch);
     pitch *= m_unitTorque.m_feedConstant;
 
-    // Linear axis has consider feedconstant: 2*pi*Torque = Force*Pitch --> Force = 2*pi*Torque/Pitch 
-    m_rateTorqueForce = axisRateTorque * 2 * PI / pitch;
-    APR_TRACE_MESSAGE("%s; RateForce %g", m_profileBasicInfo.m_profileTrace.createTraceMsg(),
-                      m_rateTorqueForce);
+    // Convert the geared torque to load force in N using the pitch in m/rev.
+    ratedLoad = ratedLoad * 2 * PI / pitch;
   }
-  else
-  {
-    m_rateTorqueForce = axisRateTorque;
-    APR_TRACE_MESSAGE("%s; RateTorque %g", m_profileBasicInfo.m_profileTrace.createTraceMsg(),
-                      m_rateTorqueForce);
-  }
-
-  const bool torqueAtMotorShaft = (m_unitTorque.m_torqueScalingType & CANOPEN_TORQUE_TYPE_LOAD_REFERENCE) == 0;
-  return convertTorqueToSI(posScalingType, torqueScalingType, motorRatedTorque, torqueAtMotorShaft);
+  return convertTorqueToSI(posScalingType, torqueScalingType, ratedLoad);
 }

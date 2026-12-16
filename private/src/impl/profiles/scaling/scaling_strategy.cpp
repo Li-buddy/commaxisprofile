@@ -101,26 +101,21 @@ void ScalingStrategy::resetTorqueScaling()
   m_torqueType = TorqueScalingType::UNDEFINED;
   m_torqueScalingLSBWeight = 1.0;
   m_torqueScalingLSBWeight_inv = 1.0;
-  m_torqueForcePercentageReference = 0.0;
+  m_rateTorqueForce = 0.0;
+}
+
+bool ScalingStrategy::isLinearAxisWithMotorTorque(bool torqueAtMotorShaft) const
+{
+  return m_positionType == PosScalingType::LINEAR && m_torqueType == TorqueScalingType::ROTARY && torqueAtMotorShaft;
 }
 
 AxisProfileResult ScalingStrategy::convertTorqueToSI(AxisProfileDeviceScalingType posScalingType,
                                                      AxisProfileDeviceScalingType torqueScalingType,
-                                                     double motorRatedTorque,
-                                                     bool torqueAtMotorShaft)
+                                                     double ratedLoad)
 {
   if (posScalingType == torqueScalingType)
   {
-    m_torqueForcePercentageReference = m_rateTorqueForce;
-    return AxisProfileResult::STS_OK;
-  }
-
-  // Motor shaft torque on a linear axis stays in Nm in both cyclic directions.
-  // Its 100% reference is the motor rating, before applying the gear ratio and pitch.
-  if (posScalingType == AxisProfileDeviceScalingType::LINEAR &&
-      torqueScalingType == AxisProfileDeviceScalingType::ROTATIONAL && torqueAtMotorShaft)
-  {
-    m_torqueForcePercentageReference = motorRatedTorque;
+    m_rateTorqueForce = ratedLoad;
     return AxisProfileResult::STS_OK;
   }
 
@@ -132,9 +127,9 @@ AxisProfileResult ScalingStrategy::convertTorqueToSI(AxisProfileDeviceScalingTyp
       if (AxisProfileDeviceScalingType::PERCENTAGE == torqueScalingType)
       {
         // Percentage data are converted to load force (N) or load torque (Nm).
-        m_torqueScalingLSBWeight = m_torqueScalingLSBWeight * m_rateTorqueForce * PERCENT;
-        m_torqueScalingLSBWeight_inv = m_torqueScalingLSBWeight_inv / m_rateTorqueForce / PERCENT;
-        m_torqueForcePercentageReference = m_rateTorqueForce;
+        m_torqueScalingLSBWeight = m_torqueScalingLSBWeight * ratedLoad * PERCENT;
+        m_torqueScalingLSBWeight_inv = m_torqueScalingLSBWeight_inv / ratedLoad / PERCENT;
+        m_rateTorqueForce = ratedLoad;
       }
       else
       {

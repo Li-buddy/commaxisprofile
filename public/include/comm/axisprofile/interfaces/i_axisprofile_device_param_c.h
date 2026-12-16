@@ -21,7 +21,6 @@
 /// <TR><TD id="st_e"> checkStandstill                          </TD><TD> 1.2.0             </TD><TD>       </TD></TR>
 /// <TR><TD id="st_e"> getRateTorqueForce                       </TD><TD> 1.2.0             </TD><TD>       </TD></TR>
 /// <TR><TD id="st_e"> checkAxisHomed                           </TD><TD> 1.2.0             </TD><TD>       </TD></TR>
-/// <TR><TD id="st_e"> getTorqueForcePercentageReference        </TD><TD> 1.3.0             </TD><TD>       </TD></TR>
 /// </TABLE>
 
 #include "comm/axisprofile/defines/axisprofile_statusdefs.h"
@@ -109,17 +108,7 @@ extern "C" {
     /// @return                           Status of the function call: STS_OK or an error code
     ::comm::axisprofile::AxisProfileResult(*checkAxisHomed)(void* handle, bool& homed);
 
-    /// @brief Get the 100% reference for the scaled torque/force feedback after booting.
-    /// @note On a linear axis with motor shaft torque, use the rated motor torque in Nm.
-    ///       Force and percentage data on a linear axis use the rated load force in N.
-    ///       Rotary axes use the rated load torque in Nm.
-    /// @param[in]  handle                Handle of the interface.
-    /// @param[out] reference             Positive reference in the same SI unit as the scaled feedback.
-    /// @param[out] dynErrTxt             Dynamic error text on failure.
-    /// @return STS_OK on success, ERR_NOT_SUPPORTED if no valid reference is available, or ERR_EXEC_NULL.
-    ::comm::axisprofile::AxisProfileResult(*getTorqueForcePercentageReference)(void* handle, double& reference, std::string& dynErrTxt);
-
-    void* reserved[99];  /// reservation
+    void* reserved[100];  /// reservation
   } IAxisProfileDeviceParamC;
 
 #ifdef __cplusplus

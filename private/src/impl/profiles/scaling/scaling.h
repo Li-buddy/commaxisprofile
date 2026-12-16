@@ -130,7 +130,6 @@ namespace comm::axisprofile
     AxisProfileResult setPosDataFormat(AxisProfilePosDataFormat format) final;
     void initModuloPosCmp(std::int32_t rawActPos) override;
     double getRateTorqueForce() const final;
-    double getTorqueForcePercentageReference() const final;
     AxisProfileResult booting() final;
     std::uint32_t getOutOfRangeErrCnt(const ScalingDataCategory& category) const final;
     bool setOutOfRangeErrLimit(std::uint32_t maxTimes) final;
@@ -261,8 +260,7 @@ namespace comm::axisprofile
     double m_torqueScalingLSBWeight {1.0};              //!< Torque scaling LSB weight, raw --> SI
     double m_torqueScalingLSBWeight_inv {1.0};          //!< Torque scaling LSB weight inverse
     double m_moduloValue {1.0};                         //!< Modulo value
-    double m_rateTorqueForce {1.0};                     //!< Rate torque/force of load
-    double m_torqueForcePercentageReference {};         //!< 100% in the SI unit of the scaled torque/force feedback
+    double m_rateTorqueForce {1.0};                     //!< Rated value in the SI unit of the scaled torque/force feedback
 
     const static std::string POSITION;          //!< position scaling
     const static std::string VELOCITY;          //!< velocity scaling
