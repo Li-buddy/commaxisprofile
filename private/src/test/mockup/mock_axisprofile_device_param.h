@@ -88,6 +88,12 @@ namespace test
       return m_returnValue;
     }
 
+    comm::axisprofile::AxisProfileResult getTorqueForcePercentageReference(double& reference, std::string& /*dynErrTxt*/) override
+    {
+      reference = m_torqueForcePercentageReference;
+      return m_returnValue;
+    }
+
     bool isNeedReadBootParams() const override final { return m_needReadBootParams;}
     std::uint32_t getCheckSumValue() const override final { return m_checksum;}
     comm::axisprofile::AxisProfileResult getChecksumIdnList(std::vector<std::string>& idnStrListRet) const override final
@@ -148,6 +154,7 @@ namespace test
     double m_outputEffectiveDelay {6 * 1E-3};                                                           ///< Output effective delay time
     bool m_standstill {true};                                                                           ///< Indicates axis is standstill or not
     double m_rateTorqueForce {1.0};                                                                     ///< Rate torque/force value
+    double m_torqueForcePercentageReference {1.0};                                                    ///< 100% reference in SI units
     bool m_needReadBootParams {true};                                                                   ///< whether read drive booting parameters   
     std::uint32_t m_checksum {};                                                                        ///< Parameter checksum
     std::vector<std::string> m_checksumIdnList;                                                         ///< Parameter checksum idn list

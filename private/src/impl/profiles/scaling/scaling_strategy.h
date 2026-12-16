@@ -128,15 +128,18 @@ namespace comm::axisprofile
 
   protected: // methods
 
-    /// @brief Validate differing position and torque scaling types and convert percentage scaling to SI.
+    /// @brief Clear the previous torque scaling before reading a new configuration.
+    void resetTorqueScaling();
+
+    /// @brief Validate the torque reference and convert percentage scaling to SI.
     /// @param[in]  posScalingType      position scaling type
     /// @param[in]  torqueScalingType   torque scaling type
-    /// @param[in]  rateTorqueForce     rated load torque or force
+    /// @param[in]  motorRatedTorque    rated motor torque in Nm before applying the gear ratio
     /// @param[in]  torqueAtMotorShaft  true if the torque/force data refer to the motor shaft
     /// @return     return the conversion success or error
     AxisProfileResult convertTorqueToSI(AxisProfileDeviceScalingType posScalingType,
                                         AxisProfileDeviceScalingType torqueScalingType,
-                                        double rateTorqueForce,
+                                        double motorRatedTorque,
                                         bool torqueAtMotorShaft);
 
   protected: // data

@@ -167,6 +167,10 @@ namespace comm
       /// @return Rate torque for rotary axis or rate force for linear axis in IS unit
       virtual double getRateTorqueForce() const = 0;
 
+      /// @brief Get the 100% reference in the same SI unit as the scaled torque/force feedback.
+      /// @return Rated torque in Nm or force in N, or zero if torque scaling is unavailable.
+      virtual double getTorqueForcePercentageReference() const = 0;
+
       /// @brief This method gets the number of times the data was out of range for the given scaling data category
       /// @param[in] category The scaling data category to query
       /// @return The number of times the data was out of range

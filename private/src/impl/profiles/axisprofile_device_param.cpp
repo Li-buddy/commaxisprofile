@@ -16,6 +16,7 @@
 #include "bundle/axisprofile_device_param_c.h"
 #include "diagnosis/dia.h"
 #include "scaling/i_scaling.h"
+#include <cmath>
 
 // ---------------------------------------------------------------------------
 // Name Spaces
@@ -62,6 +63,7 @@ AxisProfileDeviceParam::AxisProfileDeviceParam(ProfileBasicInfo& profileBasicInf
   m_cInterface.checkStandstill = AXISPROFILE_checkStandstill;
   m_cInterface.getRateTorqueForce = AXISPROFILE_getRateTorqueForce;
   m_cInterface.checkAxisHomed = AXISPROFILE_checkAxisHomed;
+  m_cInterface.getTorqueForcePercentageReference = AXISPROFILE_getTorqueForcePercentageReference;
 }
 
 const IAxisProfileBootingConfigC* AxisProfileDeviceParam::getDeprecatedCInterface() const
@@ -235,6 +237,26 @@ AxisProfileResult AxisProfileDeviceParam::getRateTorqueForce(double& rateTorqueF
   // TODO: more check to be added
   const IScaling* scaling = m_sharingHandler->getScalingIF();
   rateTorqueForce = scaling->getRateTorqueForce();
+  return AxisProfileResult::STS_OK;
+}
+
+AxisProfileResult AxisProfileDeviceParam::getTorqueForcePercentageReference(double& reference, std::string& dynErrTxt)
+{
+  const IScaling* scaling = m_sharingHandler ? m_sharingHandler->getScalingIF() : nullptr;
+  if (!scaling)
+  {
+    dynErrTxt = "Torque/force scaling interface is missing";
+    return AxisProfileResult::ERR_EXEC_NULL;
+  }
+
+  const double value = scaling->getTorqueForcePercentageReference();
+  if (!std::isfinite(value) || value <= 0.0)
+  {
+    dynErrTxt = "Torque/force percentage reference is unavailable";
+    return AxisProfileResult::ERR_NOT_SUPPORTED;
+  }
+
+  reference = value;
   return AxisProfileResult::STS_OK;
 }
 

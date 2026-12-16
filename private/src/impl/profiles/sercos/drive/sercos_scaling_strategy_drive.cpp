@@ -366,19 +366,22 @@ AxisProfileResult ScalingStrategySoEDrive::readTorqueScalingParamsSync()
     result = m_profileBasicInfo.m_fieldbusAdapter->readSingleParamSync(requestData, static_cast<std::uint8_t*>(SercosParamStruct.m_ptrData), SercosParamStruct.dataSize);
     if (aprStatusFailed(result))
     {
-      Dia::sendDiagnosis(MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_READ_PARAM_FAILED,
+      const auto& mapping = m_sharingHandler->getMappingHandlerIF()->getProfileAssignedInfo();
+      const bool torqueMapped = mapping.m_input.m_torqueForce || mapping.m_output.m_torqueForce;
+      Dia::sendDiagnosis(torqueMapped ? MAIN_DIAG_BOOTING_ERR : MAIN_DIAG_BOOTING_WRN, DETAILED_DIAG_READ_PARAM_FAILED,
                          m_profileBasicInfo.m_profileName.c_str(), __FILE__, __FUNCTION__, __LINE__,
                          "Torque scaling, SoE IDN: %s, error: 0x%04X", idnToString(requestData.idn).c_str(), result);
-      return AxisProfileResult::STS_BOOTING_CONTINUE;
+      return torqueMapped ? result : AxisProfileResult::STS_BOOTING_CONTINUE;
     }
   }
 
-  if (m_scalingData.m_outputRevolution == 0 || m_scalingData.m_motorRatedTorqueRaw == 0 || m_scalingData.m_feedConstant == 0)
+  if (m_scalingData.m_inputRevolution == 0 || m_scalingData.m_outputRevolution == 0 ||
+      m_scalingData.m_motorRatedTorqueRaw == 0 || m_scalingData.m_feedConstant == 0)
   {
     Dia::sendDiagnosis(MAIN_DIAG_SCALING_ERR, DETAILED_DIAG_TORQUE_FORCE_SCALING_TYPE,
                        m_profileBasicInfo.m_profileName.c_str(), __FILE__, __FUNCTION__, __LINE__,
-                       "Value should not zero, S-0-0122 is: %d, S-0-0123 is: %d, S-0-0533 is: %d",
-                       m_scalingData.m_outputRevolution, m_scalingData.m_feedConstant, m_scalingData.m_motorRatedTorqueRaw);
+                       "Values must be nonzero, S-0-0121: %u, S-0-0122: %u, S-0-0123: %u, S-0-0533: %u",
+                       m_scalingData.m_inputRevolution, m_scalingData.m_outputRevolution, m_scalingData.m_feedConstant, m_scalingData.m_motorRatedTorqueRaw);
     return AxisProfileResult::ERR_INVALID_ARGUMENT;
   }
 
@@ -387,24 +390,23 @@ AxisProfileResult ScalingStrategySoEDrive::readTorqueScalingParamsSync()
 
 AxisProfileResult ScalingStrategySoEDrive::calcTorqueScalingLSBWeight()
 {
-  if (!m_sharingHandler)
+  resetTorqueScaling();
+  if (!m_sharingHandler || !m_sharingHandler->getMappingHandlerIF())
   {
     return AxisProfileResult::ERR_EXEC_NULL;
   }
 
-  // read torque scaling from drive, torque scaling should always read because fixedstop may use the scaling
-  AxisProfileResult result = readTorqueScalingParamsSync();
-  if (aprStatusFailed(result))
-  {
-    m_torqueScalingLSBWeight = 1.0;
-    m_torqueScalingLSBWeight_inv = 1.0 / m_torqueScalingLSBWeight;
-    return result;
-  }
-  else if (result == AxisProfileResult::STS_BOOTING_CONTINUE)
+  // Fixed stop can also need torque scaling without cyclic torque data.
+  const AxisProfileResult result = readTorqueScalingParamsSync();
+  if (result == AxisProfileResult::STS_BOOTING_CONTINUE)
   {
     Dia::sendDiagnosis(MAIN_DIAG_GENERAL_WRN, DETAILED_DIAG_FUNCTION_NOT_SUPPORTED,
                        m_profileBasicInfo.m_profileName.c_str(), __FILE__, __FUNCTION__, __LINE__,
-                       "Torque related function not support");
+                       "Torque scaling is unavailable");
+  }
+  if (result != AxisProfileResult::STS_OK)
+  {
+    return result;
   }
 
   // analysis the metrication
@@ -460,13 +462,12 @@ AxisProfileResult ScalingStrategySoEDrive::calcTorqueScalingLSBWeight()
   }
   m_torqueScalingLSBWeight_inv = 1.0 / m_torqueScalingLSBWeight;
 
-  AxisProfileDeviceScalingType torqueScalingType = getDeviceScalingType(axisprofile::AxisProfileDeviceValueType::TORQUE_FORCE);
-  AxisProfileDeviceScalingType posScalingType = getDeviceScalingType(axisprofile::AxisProfileDeviceValueType::POSITION);
+  const auto torqueScalingType = getDeviceScalingType(AxisProfileDeviceValueType::TORQUE_FORCE);
+  const auto posScalingType = getDeviceScalingType(AxisProfileDeviceValueType::POSITION);
 
-  // the transmitted value S-0-0533 (m_scalingData.rateTorque) is with always 3 place right move in decimal, E.g. 900->0.9 in SI
-  double motorRateTorque = m_scalingData.m_motorRatedTorqueRaw * DECIM_PL3;
-  // consider ratio
-  double axisRateTorque = motorRateTorque * m_scalingData.m_inputRevolution / m_scalingData.m_outputRevolution;
+  // S-0-0533 provides the motor rating in thousandths of the SI unit.
+  const double motorRatedTorque = m_scalingData.m_motorRatedTorqueRaw * DECIM_PL3;
+  const double axisRateTorque = motorRatedTorque * m_scalingData.m_inputRevolution / m_scalingData.m_outputRevolution;
 
   if (posScalingType == AxisProfileDeviceScalingType::LINEAR)
   {
@@ -487,13 +488,12 @@ AxisProfileResult ScalingStrategySoEDrive::calcTorqueScalingLSBWeight()
                       m_rateTorqueForce);
   }
 
-  // Check the torque data reference when the scaling types differ.
-  if (torqueScalingType != posScalingType && posScalingType != AxisProfileDeviceScalingType::UNDEFINED)
+  if (posScalingType == AxisProfileDeviceScalingType::UNDEFINED)
   {
-    const bool torqueAtMotorShaft = (m_scalingData.m_torqueScalingType & SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE) == 0;
-    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce, torqueAtMotorShaft);
+    return result;
   }
-  return result;
+  const bool torqueAtMotorShaft = (m_scalingData.m_torqueScalingType & SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE) == 0;
+  return convertTorqueToSI(posScalingType, torqueScalingType, motorRatedTorque, torqueAtMotorShaft);
 }
 
 AxisProfileResult ScalingStrategySoEDrive::readAccScalingParamsSync()

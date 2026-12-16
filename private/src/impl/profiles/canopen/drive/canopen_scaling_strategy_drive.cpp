@@ -121,10 +121,12 @@ AxisProfileResult ScalingStrategyCoEDrive::readTorqueScalingParamsSync()
       return result;
     }
   }
-  if (m_unitTorque.m_outputRevolution == 0 || m_unitTorque.m_motorRatedTorqueRaw == 0 || m_unitTorque.m_feedConstant == 0)
+  if (m_unitTorque.m_inputRevolution == 0 || m_unitTorque.m_outputRevolution == 0 ||
+      m_unitTorque.m_motorRatedTorqueRaw == 0 || m_unitTorque.m_feedConstant == 0)
   {
     Dia::sendDiagnosis(MAIN_DIAG_SCALING_ERR, DETAILED_DIAG_SCALING_VALUE_ERROR, __FILE__, __FUNCTION__, __LINE__,
-                       "Must not 0, %s: %d, %s: %d, %s: %d, device %s, address %d",
+                       "Values must be nonzero, %s: %u, %s: %u, %s: %u, %s: %u, device %s, address %d",
+                       objDirToString(SCALING_GEAR_REVOLUTION_IN).c_str(), m_unitTorque.m_inputRevolution,
                        objDirToString(SCALING_GEAR_REVOLUTION_OUT).c_str(), m_unitTorque.m_outputRevolution,
                        objDirToString(SCALING_FEED_CONSTANT).c_str(), m_unitTorque.m_feedConstant,
                        objDirToString(SCALING_NOMINAL_TORQUE).c_str(), m_unitTorque.m_motorRatedTorqueRaw,
@@ -280,19 +282,17 @@ AxisProfileResult ScalingStrategyCoEDrive::calcAccScalingLSBWeight()
 
 AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
 {
+  resetTorqueScaling();
   if (!(m_sharingHandler && m_sharingHandler->getMappingHandlerIF()))
   {
     return AxisProfileResult::ERR_EXEC_NULL;
   }
-  AxisProfileResult result;
   const auto& mappitems = m_sharingHandler->getMappingHandlerIF()->getProfileAssignedInfo();
   if (mappitems.m_input.m_torqueForce || mappitems.m_output.m_torqueForce)
   {
-    result = readTorqueScalingParamsSync();
+    const auto result = readTorqueScalingParamsSync();
     if (aprStatusFailed(result))
     {
-      m_torqueScalingLSBWeight = 1.0;
-      m_torqueScalingLSBWeight_inv = 1.0 / m_torqueScalingLSBWeight;
       return result;
     }
   }
@@ -347,13 +347,12 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
   }
   m_torqueScalingLSBWeight_inv = double(1.0) / m_torqueScalingLSBWeight;
 
-  AxisProfileDeviceScalingType torqueScalingType = getDeviceScalingType(axisprofile::AxisProfileDeviceValueType::TORQUE_FORCE);
-  AxisProfileDeviceScalingType posScalingType = getDeviceScalingType(axisprofile::AxisProfileDeviceValueType::POSITION);
+  const auto torqueScalingType = getDeviceScalingType(AxisProfileDeviceValueType::TORQUE_FORCE);
+  const auto posScalingType = getDeviceScalingType(AxisProfileDeviceValueType::POSITION);
 
-  // the transmitted value 0x6076:00(m_unitTorque.m_rateTorque) is with always 3 place right move in decimal, E.g. 900->0.9 in SI
-  double motorRateTorque = m_unitTorque.m_motorRatedTorqueRaw * DECIM_PL3;
-  // consider ratio
-  double axisRateTorque = motorRateTorque * m_unitTorque.m_inputRevolution / m_unitTorque.m_outputRevolution;
+  // 0x6076:00 provides the motor rating in thousandths of the SI unit.
+  const double motorRatedTorque = m_unitTorque.m_motorRatedTorqueRaw * DECIM_PL3;
+  const double axisRateTorque = motorRatedTorque * m_unitTorque.m_inputRevolution / m_unitTorque.m_outputRevolution;
   if (posScalingType == AxisProfileDeviceScalingType::LINEAR)
   {
     double pitch {1.0};
@@ -362,7 +361,7 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
     pitch *= m_unitTorque.m_feedConstant;
 
     // Linear axis has consider feedconstant: 2*pi*Torque = Force*Pitch --> Force = 2*pi*Torque/Pitch 
-    m_rateTorqueForce = posScalingType == AxisProfileDeviceScalingType::LINEAR ? axisRateTorque * 2 * PI / pitch : axisRateTorque;
+    m_rateTorqueForce = axisRateTorque * 2 * PI / pitch;
     APR_TRACE_MESSAGE("%s; RateForce %g", m_profileBasicInfo.m_profileTrace.createTraceMsg(),
                       m_rateTorqueForce);
   }
@@ -373,11 +372,6 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
                       m_rateTorqueForce);
   }
 
-  // Check the torque data reference when the scaling types differ.
-  if (torqueScalingType != posScalingType && torqueScalingType != AxisProfileDeviceScalingType::UNDEFINED)
-  {
-    const bool torqueAtMotorShaft = (m_unitTorque.m_torqueScalingType & CANOPEN_TORQUE_TYPE_LOAD_REFERENCE) == 0;
-    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce, torqueAtMotorShaft);
-  }
-  return result;
+  const bool torqueAtMotorShaft = (m_unitTorque.m_torqueScalingType & CANOPEN_TORQUE_TYPE_LOAD_REFERENCE) == 0;
+  return convertTorqueToSI(posScalingType, torqueScalingType, motorRatedTorque, torqueAtMotorShaft);
 }

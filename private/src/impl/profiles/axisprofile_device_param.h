@@ -73,6 +73,7 @@ namespace comm::axisprofile
     AxisProfileResult getOutputEffectiveDelay(double& delay) final;
     bool isFuncInSignalStatusWord(SignalStatusWordFunction& func, FunctionSupportErrorInfo& errorInfo) final;
     AxisProfileResult getRateTorqueForce(double& rateTorqueForce, std::string& dynErrTxt) final;
+    AxisProfileResult getTorqueForcePercentageReference(double& reference, std::string& dynErrTxt) final;
     bool isNeedReadBootParams() const override final;
     std::uint32_t getCheckSumValue() const override final;
     AxisProfileResult checkAxisHomed(bool& homed) override;

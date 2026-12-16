@@ -152,3 +152,14 @@ extern "C" AxisProfileResult AXISPROFILE_checkAxisHomedMock(void* handle, bool& 
   homed = mock->m_isHomed;
   return mock->m_returnValue; 
 }
+
+extern "C" AxisProfileResult AXISPROFILE_getTorqueForcePercentageReferenceMock(void* handle, double& reference, std::string& /*dynErrTxt*/)
+{
+  const AxisProfileDeviceParamMockHandle* mock = static_cast<AxisProfileDeviceParamMockHandle*>(handle);
+  if (!mock)
+  {
+    return AxisProfileResult::ERR_EXEC_NULL;
+  }
+  reference = mock->m_torqueForcePercentageReference;
+  return mock->m_returnValue;
+}

@@ -320,8 +320,19 @@ HRESULT TestScalingStrategySoEDrive::testCalcTorqueScalingLSBWeight()
   log(L"\n\n<b>Call calcScalingLSBWeights() and simulate error in the fieldbus adapter.</b>");
   mockFieldbusAdapter.m_returnValue = AxisProfileResult::ERR_FIELDBUS;
   actResult = testClass.calcTorqueScalingLSBWeight();
-  LOG_TEST_RESULT(actResult, L"Method did not fail with expected error code!", AxisProfileResult::STS_BOOTING_CONTINUE);
+  LOG_TEST_RESULT(actResult, L"Mapped torque feedback requires valid scaling.", AxisProfileResult::ERR_FIELDBUS);
 
+  assign.m_input.m_torqueForce = false;
+  assign.m_output.m_torqueForce = true;
+  actResult = testClass.calcTorqueScalingLSBWeight();
+  LOG_TEST_RESULT(actResult, L"Mapped torque commands require valid scaling.", AxisProfileResult::ERR_FIELDBUS);
+
+  assign.m_output.m_torqueForce = false;
+  actResult = testClass.calcTorqueScalingLSBWeight();
+  LOG_TEST_RESULT(actResult, L"Unmapped torque is optional.", AxisProfileResult::STS_BOOTING_CONTINUE);
+  LOG_TEST_RESULT(testClass.getTorqueType(), L"Scaling must remain unavailable.", TorqueScalingType::UNDEFINED);
+
+  assign.m_input.m_torqueForce = true;
   mockFieldbusAdapter.m_returnValue = AxisProfileResult::STS_OK;
 
   // Keep position, velocity and acceleration linear and load-referenced while varying S-0-0086.

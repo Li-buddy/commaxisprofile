@@ -141,6 +141,7 @@ namespace comm::axisprofile
       m_profileDeviceParamMock.checkStandstill = AXISPROFILE_checkStandstillMock;
       m_profileDeviceParamMock.getRateTorqueForce = AXISPROFILE_getRateTorqueForceMock;
       m_profileDeviceParamMock.checkAxisHomed = AXISPROFILE_checkAxisHomedMock;
+      m_profileDeviceParamMock.getTorqueForcePercentageReference = AXISPROFILE_getTorqueForcePercentageReferenceMock;
 
       // Profile probe mockup
       m_profileProbeMock.handle = &m_probeMockHandle;

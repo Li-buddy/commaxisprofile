@@ -117,5 +117,11 @@ namespace comm::axisprofile
     /// @param[out] homed                 True indicates that the axis has homed, false indicates that the axis has not homed.
     /// @return                           Status of the function call: STS_OK or an error code
     virtual AxisProfileResult checkAxisHomed(bool& homed) = 0;
+
+    /// @brief Get the 100% reference for the scaled torque/force feedback.
+    /// @param[out] reference             Rated motor torque or load torque/force in SI units.
+    /// @param[out] dynErrTxt             Dynamic error text on failure.
+    /// @return Status of the function call.
+    virtual AxisProfileResult getTorqueForcePercentageReference(double& reference, std::string& dynErrTxt) = 0;
   };
 }
