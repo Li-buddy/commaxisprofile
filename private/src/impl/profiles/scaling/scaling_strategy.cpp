@@ -96,18 +96,15 @@ const ScalingFactor& ScalingStrategy::getVelocityFactorCfg() const
   return m_scalingStrategyCfg.m_velFactor;
 }
 
+bool ScalingStrategy::isLinearAxisWithMotorTorque(bool torqueAtMotorShaft) const
+{
+  return m_positionType == PosScalingType::LINEAR && m_torqueType == TorqueScalingType::ROTARY && torqueAtMotorShaft;
+}
+
 AxisProfileResult ScalingStrategy::convertTorqueToSI(AxisProfileDeviceScalingType posScalingType,
                                                      AxisProfileDeviceScalingType torqueScalingType,
-                                                     double rateTorqueForce,
-                                                     bool torqueAtMotorShaft)
+                                                     double rateTorqueForce)
 {
-  // A linear load can be driven by a rotary motor. The motor torque is already scaled to Nm.
-  if (posScalingType == AxisProfileDeviceScalingType::LINEAR &&
-      torqueScalingType == AxisProfileDeviceScalingType::ROTATIONAL && torqueAtMotorShaft)
-  {
-    return AxisProfileResult::STS_OK;
-  }
-
   switch (posScalingType)
   {
     case AxisProfileDeviceScalingType::LINEAR:

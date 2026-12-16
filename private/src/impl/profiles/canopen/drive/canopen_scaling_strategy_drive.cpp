@@ -350,10 +350,17 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
   AxisProfileDeviceScalingType torqueScalingType = getDeviceScalingType(axisprofile::AxisProfileDeviceValueType::TORQUE_FORCE);
   AxisProfileDeviceScalingType posScalingType = getDeviceScalingType(axisprofile::AxisProfileDeviceValueType::POSITION);
 
-  // the transmitted value 0x6076:00(m_unitTorque.m_rateTorque) is with always 3 place right move in decimal, E.g. 900->0.9 in SI
-  double motorRateTorque = m_unitTorque.m_motorRatedTorqueRaw * DECIM_PL3;
-  // consider ratio
-  double axisRateTorque = motorRateTorque * m_unitTorque.m_inputRevolution / m_unitTorque.m_outputRevolution;
+  // 0x6076:00 provides the motor rating in thousandths of the SI unit.
+  const double motorRatedTorque = m_unitTorque.m_motorRatedTorqueRaw * DECIM_PL3;
+  const bool torqueAtMotorShaft = (m_unitTorque.m_torqueScalingType & CANOPEN_TORQUE_TYPE_LOAD_REFERENCE) == 0;
+  if (isLinearAxisWithMotorTorque(torqueAtMotorShaft))
+  {
+    // The 100% reference must match the motor torque command and feedback in Nm.
+    m_rateTorqueForce = motorRatedTorque;
+    return result;
+  }
+
+  const double axisRateTorque = motorRatedTorque * m_unitTorque.m_inputRevolution / m_unitTorque.m_outputRevolution;
   if (posScalingType == AxisProfileDeviceScalingType::LINEAR)
   {
     double pitch {1.0};
@@ -373,11 +380,10 @@ AxisProfileResult ScalingStrategyCoEDrive::calcTorqueScalingLSBWeight()
                       m_rateTorqueForce);
   }
 
-  // Check the torque data reference when the scaling types differ.
+  // Convert percentage data or reject incompatible scaling types.
   if (torqueScalingType != posScalingType && torqueScalingType != AxisProfileDeviceScalingType::UNDEFINED)
   {
-    const bool torqueAtMotorShaft = (m_unitTorque.m_torqueScalingType & CANOPEN_TORQUE_TYPE_LOAD_REFERENCE) == 0;
-    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce, torqueAtMotorShaft);
+    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce);
   }
   return result;
 }

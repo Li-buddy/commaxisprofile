@@ -163,8 +163,9 @@ namespace comm
       /// @param[in] rawActPos raw actual position value from device
       virtual void initModuloPosCmp(std::int32_t rawActPos) = 0;
 
-      /// @brief This method get rate torque force of the load in IS unit
-      /// @return Rate torque for rotary axis or rate force for linear axis in IS unit
+      /// @brief Get the 100% reference in the SI unit of the scaled torque or force.
+      /// @return Rated motor torque (Nm) for motor shaft torque on a linear axis.
+      ///         Otherwise, rated load torque (Nm) or rated load force (N).
       virtual double getRateTorqueForce() const = 0;
 
       /// @brief This method gets the number of times the data was out of range for the given scaling data category

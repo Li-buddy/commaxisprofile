@@ -128,16 +128,19 @@ namespace comm::axisprofile
 
   protected: // methods
 
+    /// @brief Check whether a linear axis uses motor shaft torque in Nm.
+    /// @param[in]  torqueAtMotorShaft  true if the torque/force data refer to the motor shaft
+    /// @return     true if the motor rating applies without gear or feed constant conversion
+    bool isLinearAxisWithMotorTorque(bool torqueAtMotorShaft) const;
+
     /// @brief Validate differing position and torque scaling types and convert percentage scaling to SI.
     /// @param[in]  posScalingType      position scaling type
     /// @param[in]  torqueScalingType   torque scaling type
     /// @param[in]  rateTorqueForce     rated load torque or force
-    /// @param[in]  torqueAtMotorShaft  true if the torque/force data refer to the motor shaft
     /// @return     return the conversion success or error
     AxisProfileResult convertTorqueToSI(AxisProfileDeviceScalingType posScalingType,
                                         AxisProfileDeviceScalingType torqueScalingType,
-                                        double rateTorqueForce,
-                                        bool torqueAtMotorShaft);
+                                        double rateTorqueForce);
 
   protected: // data
 

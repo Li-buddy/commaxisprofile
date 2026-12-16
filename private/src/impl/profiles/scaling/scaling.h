@@ -260,7 +260,7 @@ namespace comm::axisprofile
     double m_torqueScalingLSBWeight {1.0};              //!< Torque scaling LSB weight, raw --> SI
     double m_torqueScalingLSBWeight_inv {1.0};          //!< Torque scaling LSB weight inverse
     double m_moduloValue {1.0};                         //!< Modulo value
-    double m_rateTorqueForce {1.0};                     //!< Rate torque/force of load
+    double m_rateTorqueForce {1.0};                     //!< Rated torque (Nm) or force (N) for 100% feedback
 
     const static std::string POSITION;          //!< position scaling
     const static std::string VELOCITY;          //!< velocity scaling

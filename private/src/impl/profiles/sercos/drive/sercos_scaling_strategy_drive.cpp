@@ -463,11 +463,17 @@ AxisProfileResult ScalingStrategySoEDrive::calcTorqueScalingLSBWeight()
   AxisProfileDeviceScalingType torqueScalingType = getDeviceScalingType(axisprofile::AxisProfileDeviceValueType::TORQUE_FORCE);
   AxisProfileDeviceScalingType posScalingType = getDeviceScalingType(axisprofile::AxisProfileDeviceValueType::POSITION);
 
-  // the transmitted value S-0-0533 (m_scalingData.rateTorque) is with always 3 place right move in decimal, E.g. 900->0.9 in SI
-  double motorRateTorque = m_scalingData.m_motorRatedTorqueRaw * DECIM_PL3;
-  // consider ratio
-  double axisRateTorque = motorRateTorque * m_scalingData.m_inputRevolution / m_scalingData.m_outputRevolution;
+  // S-0-0533 provides the motor rating in thousandths of the SI unit.
+  const double motorRatedTorque = m_scalingData.m_motorRatedTorqueRaw * DECIM_PL3;
+  const bool torqueAtMotorShaft = (m_scalingData.m_torqueScalingType & SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE) == 0;
+  if (isLinearAxisWithMotorTorque(torqueAtMotorShaft))
+  {
+    // The 100% reference must match the motor torque command and feedback in Nm.
+    m_rateTorqueForce = motorRatedTorque;
+    return result;
+  }
 
+  const double axisRateTorque = motorRatedTorque * m_scalingData.m_inputRevolution / m_scalingData.m_outputRevolution;
   if (posScalingType == AxisProfileDeviceScalingType::LINEAR)
   {
     // convert feedconstant to SI: pitch decimal place decided by S-0-0077/S-0-0078
@@ -487,11 +493,10 @@ AxisProfileResult ScalingStrategySoEDrive::calcTorqueScalingLSBWeight()
                       m_rateTorqueForce);
   }
 
-  // Check the torque data reference when the scaling types differ.
+  // Convert percentage data or reject incompatible scaling types.
   if (torqueScalingType != posScalingType && posScalingType != AxisProfileDeviceScalingType::UNDEFINED)
   {
-    const bool torqueAtMotorShaft = (m_scalingData.m_torqueScalingType & SERCOS_SCA_TORQUE_TYPE_LOAD_REFERENCE) == 0;
-    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce, torqueAtMotorShaft);
+    result = convertTorqueToSI(posScalingType, torqueScalingType, m_rateTorqueForce);
   }
   return result;
 }
